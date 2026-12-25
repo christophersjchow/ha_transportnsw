@@ -1,19 +1,22 @@
 # Transport NSW MkII
-[![Last release version](https://img.shields.io/github/v/release/andystewart999/ha_transportnsw)](https://github.com/andystewart999/ha_transportnsw/releases)
-[![Last release date](https://img.shields.io/github/release-date/andystewart999/ha_transportnsw)](https://github.com/andystewart999/ha_transportnsw/releases)
-[![Contributors](https://img.shields.io/github/contributors/andystewart999/ha_transportnsw)](https://github.com/andystewart999/ha_transportnsw/graphs/contributors)
-[![Project license](https://img.shields.io/github/license/andystewart999/ha_transportnsw)](https://github.com/andystewart999/ha_transportnsw/blob/master/LICENSE)
-[![Marketplace](https://img.shields.io/badge/marketplace-yes-7C4DFF)](https://www.home-assistant.io/integrations/marketplace/)
+[![Last release version](https://img.shields.io/github/v/release/christophersjchow/ha_transportnsw)](https://github.com/christophersjchow/ha_transportnsw/releases)
+[![Last release date](https://img.shields.io/github/release-date/christophersjchow/ha_transportnsw)](https://github.com/christophersjchow/ha_transportnsw/releases)
+[![Contributors](https://img.shields.io/github/contributors/christophersjchow/ha_transportnsw)](https://github.com/christophersjchow/ha_transportnsw/graphs/contributors)
+[![Project license](https://img.shields.io/github/license/christophersjchow/ha_transportnsw)](https://github.com/christophersjchow/ha_transportnsw/blob/master/LICENSE)
 ![type](https://img.shields.io/badge/type-custom_component-forestgreen.svg)
 
 
 
 A Home Assistant custom component to provide real-time Transport NSW journey information
 
-## History
-This integration was initially inspired by Home Assistant's built-in [Transport NSW](https://www.home-assistant.io/integrations/transport_nsw/) integration but has now been completely re-written from scratch to incorporate a GUI-based setup and Home Assistant's recent addition of [Config Subentries](https://developers.home-assistant.io/blog/2025/02/16/config-subentries/).  It uses my modified version of the TransportNSW library that can be found on PyPi [here](https://pypi.org/project/PyTransportNSWv2/), and can be installed via [HACS](https://github.com/hacs/integration).
+This personal fork is based on [andystewart999/ha_transportnsw](https://github.com/andystewart999/ha_transportnsw). It retains the `ha_transportnsw` integration domain and adds a departures-card compatible sensor for each configured journey.
+
+## Upstream history
+The upstream integration was initially inspired by Home Assistant's built-in [Transport NSW](https://www.home-assistant.io/integrations/transport_nsw/) integration and was later rewritten with a GUI setup and Home Assistant [Config Subentries](https://developers.home-assistant.io/blog/2025/02/16/config-subentries/).  It uses the upstream author's modified [PyTransportNSWv2 library](https://pypi.org/project/PyTransportNSWv2/) and is distributed through [HACS](https://github.com/hacs/integration). This fork preserves that integration and adds the departures-card sensor format.
 
 ## Use
+This personal fork must be added to HACS as a custom repository with category `Integration`: `https://github.com/christophersjchow/ha_transportnsw`.
+
 You need a Transport NSW API key, available for free [here](https://opendata.transport.nsw.gov.au/data/user/register) - once registered, create an API token.
 
 ![Alt text of the image](https://github.com/andystewart999/ha_integration_resources/blob/main/documentation/ha_transportnsw/0_apikey.png)
@@ -50,12 +53,14 @@ To give you time to get to the origin you can specify how far in the future a jo
 ### Multiple trips
 Up to 3 trips per journey can be created, which are basically the next 3 departures from the origin sorted by the arrival time at the destination.  Note that depending on your 'transport type' choices the trips may be quite different, and may also have some duplicated legs - it's entirely up to the Transport NSW API what to return.
 
+The departure board sensor presents these route-filtered trips in estimated departure-time order. If route alternatives share the same first vehicle, that service appears once. It is not a list of every service leaving the origin.
+
 ![Alt text of the image](https://github.com/andystewart999/ha_integration_resources/blob/main/documentation/ha_transportnsw/4_subentryalertsandtrips.png)
 
 This is where you can also specify if the journey should only be updated between two periods.  This allows you to potentially reduce your daily API usage quite significantly, with the knock-on benefit that the integration can update more regularly.
 
 ### Default sensors
-To keep things simple the default sensors comprise only of the 'due' sensor, showing minutes until departure time.  If the origin is itself a device tracker a device tracker sensor showing the location of the first leg is also shown by default.  There are many other sensors that you can select... if you intend to use the Lovelace card you need to make sure that you at least include ```first/last leg occupancy detail```.
+Each journey creates a 'due' sensor, showing minutes until departure, and a 'departure board' sensor in the departures source format.  The board includes up to the configured number (maximum three) of unique first-vehicle departures, sorted by estimated departure time.  If the origin is itself a device tracker, a device tracker sensor showing the location of the first leg is also shown by default.  Other sensors remain optional; the vehicle occupancy card needs at least ```first/last leg occupancy detail```.
 
 ### Alerts
 You can choose to include an alerts sensor based on various filters.  If the journey has any alerts that meet your filter, the highest alert is shown.
@@ -91,5 +96,16 @@ A custom Lovelace card is included for your dashboards.  It shows per-carriage d
 The card fully supports Home Assistant's section view, has a graphical editor and will also be offered as a suggestion in the 'by entity' picker:
 
 ![Card suggestion](https://github.com/andystewart999/ha_integration_resources/blob/main/documentation/ha_transportnsw/www/card-suggestions.png)
+
+### Departures card
+The integration exposes each configured journey through the [departures-card](https://github.com/jesmak/departures-card) source format. Install that custom card separately, then add the journey's generated 'departure board' sensor:
+
+```yaml
+type: custom:departures-card
+entities:
+  - entity: sensor.origin_to_destination_departure_board
+```
+
+Replace the example entity ID with the one Home Assistant creates for your journey. This board contains only the configured destination-filtered journey options, not every service departing from the origin. When a journey has transfers, the card's headsign is the configured destination because the Transport NSW trip response does not provide the first leg's headsign separately.
 
 

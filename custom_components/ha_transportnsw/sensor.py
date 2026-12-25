@@ -99,6 +99,7 @@ from .const import (
     TFNSW_ATTRIBUTION,
 )
 from .coordinator import TransportNSWCoordinator
+from .departures import build_departures_payload
 from .helpers import (
     extract_from_hierarchy,
     get_journey_data,
@@ -570,6 +571,12 @@ async def async_setup_entry(
                             update_before_add=True,
                         )
 
+            async_add_entities(
+                [TransportNSWDeparturesSensor(coordinator, subentry)],
+                config_subentry_id=subentry.subentry_id,
+                update_before_add=True,
+            )
+
     # Create the config_entry sensors
     configentry_sensors = [
         TransportNSWSensor(coordinator, description, config_entry)
@@ -641,6 +648,72 @@ class TransportNSWSensor(CoordinatorEntity, SensorEntity):
             attrs["attribution"] = TFNSW_ATTRIBUTION
 
         return attrs
+
+
+class TransportNSWDeparturesSensor(CoordinatorEntity, SensorEntity):
+    """Expose all configured journey options in the departures-card format."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_icon = "mdi:train"
+    _unrecorded_attributes = frozenset({"departures"})
+
+    def __init__(
+        self,
+        coordinator: TransportNSWCoordinator,
+        subentry: ConfigSubentry,
+    ) -> None:
+        """Initialize the journey departures sensor."""
+        super().__init__(coordinator)
+        self.subentry = subentry
+        self._attr_unique_id = f"{subentry.subentry_id}_departures"
+        self._attr_name = (
+            f"{subentry.data[CONF_ORIGIN_NAME]} to "
+            f"{subentry.data[CONF_DESTINATION_NAME]} departure board"
+        )
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Return the journey device associated with this sensor."""
+        return {
+            "identifiers": {
+                (
+                    DOMAIN,
+                    f"{self.subentry.subentry_id}_departure_board",
+                )
+            },
+            "name": (
+                f"{self.subentry.data[CONF_ORIGIN_NAME]} to "
+                f"{self.subentry.data[CONF_DESTINATION_NAME]} departure board"
+            ),
+            "manufacturer": "Transport for NSW",
+        }
+
+    def _payload(self) -> tuple[str | None, dict[str, Any]]:
+        """Build the current sensor state and departures attributes."""
+        coordinator_data = self.coordinator.data or {}
+        journeys = coordinator_data.get(self.subentry.subentry_id, [])
+        return build_departures_payload(
+            journeys,
+            origin_name=self.subentry.data[CONF_ORIGIN_NAME],
+            destination_name=self.subentry.data[CONF_DESTINATION_NAME],
+            attribution=TFNSW_ATTRIBUTION,
+        )
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the estimated time of the next departure."""
+        next_departure, _ = self._payload()
+        if next_departure is None:
+            return None
+
+        timestamp = dt_util.parse_datetime(next_departure)
+        return dt_util.as_local(timestamp) if timestamp is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the departures-card format attributes."""
+        _, attributes = self._payload()
+        return attributes
 
 
 class TransportNSWSubentrySensor(CoordinatorEntity, SensorEntity):
