@@ -1,6 +1,7 @@
 {
   "domain": "ha_transportnsw",
   "name": "Transport NSW Mk II",
+  "categories": ["vehicles_transport"],
   "codeowners": ["@christophersjchow"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "lovelace"],
