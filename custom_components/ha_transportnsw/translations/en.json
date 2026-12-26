@@ -115,6 +115,7 @@
                         "run_filter": "Run name filter",
                         "max_changes": "Max changes",
                         "trip_wait_time": "Trip wait time",
+                        "journey_display_name": "Journey display name",
                         "trips_to_create": "Trips to retrieve"
                     },
                     "data_description": {
@@ -123,7 +124,8 @@
                         "route_filter": "Filter out journeys whose origin 'line name' or 'short line name' don't contain this text",
                         "run_filter": "Filter out journeys whose origin 'run name' doesn't contain this text",
                         "max_changes": "Maximum permitted trip changes",
-                        "trip_wait_time": "The minimum time from now to wait before the journey starts"
+                        "trip_wait_time": "The minimum time from now to wait before the journey starts",
+                        "journey_display_name": "Optional card heading. A dashboard card name overrides this; leave blank to use the origin stop name."
                     },
                     "description": "Select the appropriate transport types, the minimum departure time from now and optional route/max changes filters.\n\n{journey_description}\n\nIf you specify a route filter, only journeys with that text in the line name (eg T9 Northern Line) or short line name (eg T9) will be shown - similarly with the run filter, which filters on a journey's run name.",
                     "title": "{journey_name}"
