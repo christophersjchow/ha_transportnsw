@@ -15,9 +15,12 @@ This fork maintains [andystewart999/ha_transportnsw](https://github.com/andystew
 The upstream integration was initially inspired by Home Assistant's built-in [Transport NSW](https://www.home-assistant.io/integrations/transport_nsw/) integration and was later rewritten with a GUI setup and Home Assistant [Config Subentries](https://developers.home-assistant.io/blog/2025/02/16/config-subentries/).  It uses the upstream author's modified [PyTransportNSWv2 library](https://pypi.org/project/PyTransportNSWv2/) and is distributed through [HACS](https://github.com/hacs/integration). This fork preserves that integration and adds the departures-card sensor format.
 
 ## Use
-This personal fork must be added to HACS as a custom repository with category `Integration`: `https://github.com/christophersjchow/ha_transportnsw`.
+Install the integration through HACS:
 
-You need a Transport NSW API key, available for free [here](https://opendata.transport.nsw.gov.au/data/user/register) - once registered, create an API token.
+1. Add `https://github.com/christophersjchow/ha_transportnsw` as a custom repository with category `Integration`.
+2. Install **Transport NSW Mk II** from HACS and restart Home Assistant.
+
+You also need a free Transport NSW Open Data API key. [Register](https://opendata.transport.nsw.gov.au/data/user/register), create an application with the Trip Planner and Realtime Vehicle Positions APIs enabled, and copy its key into the integration setup form.
 
 ![Alt text of the image](https://github.com/andystewart999/ha_integration_resources/blob/main/documentation/ha_transportnsw/0_apikey.png)
 
@@ -26,7 +29,7 @@ From the devices page, click 'Add integration', search for 'Transport NSW Mk II'
 
 ![Alt text of the image](https://github.com/andystewart999/ha_integration_resources/blob/main/documentation/ha_transportnsw/0_newintegration.png)
 
-Enter the API token and how often you want the sensors to update and you're done!  At this level there's only one sensor that logs how many API calls the integration has made across all subentries.  There's a limit of 60,000 calls per day and each journey, on average, requires 3 API calls - in the unlikely event that you're going to run out a future enhancement may be to auto-throttle sensor updates.
+Enter the API key and choose how often the sensors update. The default is every 60 seconds; set the interval to `0` to let the integration automatically adjust its polling rate. Diagnostic sensors track API calls per day and the average calls per poll across all journeys. Transport NSW's default Bronze plan allows 60,000 calls per day and 5 calls per second ([API limits](https://opendata.transport.nsw.gov.au/developers/api-basics)). Automatic mode uses the observed calls per poll and the daily allocation percentage you set in the integration options. Other apps using the same API key share that quota.
 
 ![Alt text of the image](https://github.com/andystewart999/ha_integration_resources/blob/main/documentation/ha_transportnsw/1_configentry.png)
 
@@ -129,15 +132,20 @@ When a walking leg has no line name, the card can show its mode icon in place of
 
 ## Development
 
-The departures adapter has isolated unit tests and does not need a Home Assistant runtime:
+The departures payload adapter is pure Python, so its tests run without Home Assistant or a Transport NSW API key. They enforce 100% statement coverage for that adapter; the integration's Home Assistant runtime and network calls are not covered by this threshold.
 
 ```sh
 python -m pip install -r requirements_test.txt
-python -m unittest discover -s tests -v
-ruff check custom_components/ha_transportnsw tests
-ruff format --check custom_components/ha_transportnsw tests
+coverage run --include='*/custom_components/ha_transportnsw/departures.py' -m unittest discover -s tests -v
+coverage report --include='*/custom_components/ha_transportnsw/departures.py' --fail-under=100
+ruff check custom_components/ha_transportnsw tests scripts
+ruff format --check custom_components/ha_transportnsw tests scripts
 ```
 
-The tests cover every journey transport type configured by this integration, the departures-card format, ordering, duplicate first vehicles, missing data, and boards with six services.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and release steps.
+
+## Releases
+
+Update `custom_components/ha_transportnsw/manifest.json` and add a matching version heading and notes to `CHANGELOG.md`. Merge the change, push the `vX.Y.Z` tag, then run the **Release** workflow with that tag. The workflow checks the tag against the manifest and changelog, reruns tests, lint, HACS validation, and hassfest, then publishes the GitHub release using the changelog notes. HACS uses the repository's releases when offering integration versions.
 
 
