@@ -315,6 +315,88 @@ class BuildDeparturesPayloadTest(TestCase):
 
         self.assertEqual(attributes["stop_name"], "Pennant Hills Station")
 
+    def test_handles_missing_and_malformed_trip_data(self) -> None:
+        empty_time = make_journey(
+            scheduled="",
+            estimated="",
+            trip_id="empty-time",
+        )
+        malformed_origin = {"origin_detail": None}
+
+        for journeys in (None, [], [None, [], malformed_origin, empty_time]):
+            with self.subTest(journeys=journeys):
+                state, attributes = build_departures_payload(
+                    journeys,
+                    origin_name="Configured origin",
+                    destination_name="Configured destination",
+                    attribution="Transport NSW",
+                )
+
+                self.assertIsNone(state)
+                self.assertEqual(attributes["departures"], [])
+                self.assertEqual(attributes["stop_name"], "Configured origin")
+
+    def test_uses_planned_time_and_trip_id_fallbacks(self) -> None:
+        journey = make_journey(
+            scheduled="2026-12-25T09:00:00",
+            estimated="",
+            trip_id="",
+        )
+        journey["origin_gtfs_trip_id"] = ""
+        journey["origin_real_time_trip_id"] = 42
+        journey["origin_detail"]["departure_time"] = None
+        journey["origin_transport_detail"]["line_name_short"] = ""
+        journey["origin_transport_detail"]["line_name"] = 123
+        journey["destination_detail"]["name"] = None
+
+        state, attributes = build_departures_payload(
+            [journey],
+            origin_name="Configured origin",
+            destination_name="Configured destination",
+            attribution="Transport NSW",
+        )
+
+        departure = attributes["departures"][0]
+        self.assertEqual(state, "2026-12-25T09:00:00")
+        self.assertEqual(departure["id"], "tfnsw:42:2026-12-25T09:00:00")
+        self.assertEqual(departure["line"], "123")
+        self.assertEqual(departure["headsign"], "Configured destination")
+        self.assertEqual(departure["mode"], "train")
+        self.assertFalse(departure["realtime"])
+
+    def test_falls_back_to_unknown_departure_fields(self) -> None:
+        journey = make_journey(
+            scheduled="2026-12-25T09:05:00Z",
+            estimated="2026-12-25T09:00:00Z",
+            trip_id="invalid-id",
+        )
+        journey["origin_gtfs_trip_id"] = 1.5
+        journey["origin_detail"].pop("stop_id")
+        journey["origin_detail"].pop("name", None)
+        journey["origin_transport_detail"]["type"] = None
+        journey["origin_transport_detail"].pop("line_name_short")
+        journey["origin_transport_detail"].pop("line_name")
+        journey["destination_detail"]["name"] = ""
+
+        state, attributes = build_departures_payload(
+            [journey],
+            origin_name="Fallback origin",
+            destination_name="Fallback destination",
+            attribution="Transport NSW",
+        )
+
+        departure = attributes["departures"][0]
+        self.assertEqual(state, "2026-12-25T09:00:00Z")
+        self.assertEqual(
+            departure["id"],
+            "tfnsw:unknown:unknown:Fallback destination:2026-12-25T09:05:00Z",
+        )
+        self.assertEqual(departure["line"], "")
+        self.assertEqual(departure["mode"], "other")
+        self.assertEqual(departure["headsign"], "Fallback destination")
+        self.assertEqual(attributes["stop_name"], "Fallback origin")
+        self.assertTrue(departure["realtime"])
+
 
 if __name__ == "__main__":
     from unittest import main
