@@ -158,6 +158,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and release 
 
 ## Releases
 
-Update `custom_components/transportnsw_departures/manifest.json` and add a matching version heading and notes to `CHANGELOG.md`. Merge the change, push the `vX.Y.Z` tag, then run the **Release** workflow with that tag. The workflow checks the tag against the manifest and changelog, reruns tests, lint, HACS validation, and hassfest, then publishes the GitHub release using the changelog notes. HACS uses the repository's releases when offering integration versions.
-
+Use Conventional Commit pull request titles; CI validates them and release automation uses the resulting commit messages to generate categorized notes. Bump the manifest version, merge it, push the matching `vX.Y.Z` tag, and run the **Release** workflow. The workflow checks the tag, generates notes from the commits since the previous version tag, reruns tests and validators, and publishes the GitHub release. The first release uses the baseline recorded in `scripts/release-baseline.txt`. The historical manual changelog is archived in [CHANGELOG-legacy.md](CHANGELOG-legacy.md).
 

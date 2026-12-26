@@ -23,7 +23,7 @@ This repository is an independently maintained Home Assistant fork of [`andystew
 
 - Before changing behavior, inspect the full data path and current config flow so new settings stay compatible with existing entries.
 - For a feature branch stacked on another open PR, branch from that PR's head and target the child PR at the parent branch. State the parent PR in the description. Once the parent merges, retarget the child to `master` and update it against the new base.
-- Update `CHANGELOG.md` for user-facing changes. A release version in `custom_components/transportnsw_departures/manifest.json` must have a matching changelog section and `vX.Y.Z` tag.
+- Use Conventional Commit pull request titles (`feat:`, `fix:`, `docs:`, `refactor:`, or `feat!:` for breaking changes). CI validates titles, and squash-merged subjects drive generated release notes. Keep the manifest version aligned with each `vX.Y.Z` tag. The former hand-maintained changelog is archived in `CHANGELOG-legacy.md`.
 - Keep GitHub Actions pinned to full commit SHAs. CI runs Python checks, HACS validation, hassfest, and the 100% statement-coverage gate for the isolated pure-Python logic modules.
 
 ## Local checks
