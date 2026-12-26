@@ -110,6 +110,8 @@ entities:
 departures: 6
 ```
 
+Each journey can set an optional `Journey display name` in the Transport NSW settings. If a dashboard card entity has no `name`, the card uses this value as its heading. A dashboard `name` overrides the plugin name for that card. Leave the plugin field blank to use the resolved origin stop.
+
 Replace the example entity IDs with the ones Home Assistant creates for your journeys. `name` gives each stop a clear heading in the card; `departures` controls how many services the card shows. Each board contains only the configured destination-filtered trips, not every service departing from the origin. When a journey has transfers, the card's headsign is the configured destination because the Transport NSW trip response does not provide the first leg's headsign separately.
 
 The integration can filter journeys by each Transport NSW type below. The source uses the first leg's mode in the departures card:
