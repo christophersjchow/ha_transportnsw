@@ -58,6 +58,7 @@ from .const import (
     CONF_FIRST_LEG_RUN_NAME_SENSOR,
     CONF_FIRST_LEG_TRAIN_SET_SENSOR,
     CONF_INCLUDE_REALTIME_LOCATION,
+    CONF_JOURNEY_DISPLAY_NAME,
     CONF_LAST_LEG_ARRIVAL_TIME_SENSOR,
     CONF_LAST_LEG_DEVICE_TRACKER,
     CONF_LAST_LEG_LINE_NAME_SENSOR,
@@ -151,6 +152,8 @@ def create_subentries(self, config_entry, input_data):
         description_placeholders["plural"] = "s"
 
         return_data = copy.deepcopy(input_data)
+        # Display names are directional; the return journey uses its own origin by default.
+        return_data[CONF_JOURNEY_DISPLAY_NAME] = ""
         return_data[CONF_ORIGIN_ID] = input_data[CONF_DESTINATION_ID][0]
         return_data[CONF_ORIGIN_NAME] = input_data[CONF_DESTINATION_NAME]
         return_data[CONF_ORIGIN_TRANSPORT_TYPE] = input_data[
@@ -479,6 +482,8 @@ class JourneySubEntryFlowHandler(ConfigSubentryFlow):
                 user_input[CONF_RUN_FILTER] = ""
             if CONF_ROUTE_FILTER not in user_input:
                 user_input[CONF_ROUTE_FILTER] = ""
+            if CONF_JOURNEY_DISPLAY_NAME not in user_input:
+                user_input[CONF_JOURNEY_DISPLAY_NAME] = ""
 
             self._input_data.update(user_input)
 
@@ -550,6 +555,10 @@ class JourneySubEntryFlowHandler(ConfigSubentryFlow):
                     ): destination_transport_selector,
                     vol.Optional(CONF_ROUTE_FILTER): optional_text_selector,
                     vol.Optional(CONF_RUN_FILTER): optional_text_selector,
+                    vol.Optional(
+                        CONF_JOURNEY_DISPLAY_NAME,
+                        default=user_input.get(CONF_JOURNEY_DISPLAY_NAME, ""),
+                    ): optional_text_selector,
                     vol.Required(CONF_MAX_CHANGES): vol.All(
                         vol.Coerce(int), vol.Range(min=0, max=MAX_MAX_CHANGES)
                     ),

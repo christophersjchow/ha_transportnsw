@@ -284,6 +284,21 @@ class BuildDeparturesPayloadTest(TestCase):
         self.assertIsNone(state)
         self.assertEqual(attributes["departures"], [])
 
+    def test_uses_configured_journey_display_name(self) -> None:
+        _, attributes = build_departures_payload(
+            [
+                make_journey(
+                    scheduled="2026-12-25T10:00:00Z", estimated="2026-12-25T10:00:00Z"
+                )
+            ],
+            origin_name="Cumberland High School",
+            destination_name="Epping Station",
+            attribution="Transport NSW",
+            journey_display_name="To Epping Station",
+        )
+
+        self.assertEqual(attributes["stop_name"], "To Epping Station")
+
     def test_uses_resolved_origin_name_when_a_device_tracker_moves(self) -> None:
         journey = make_journey(
             scheduled="2026-12-25T10:00:00Z",

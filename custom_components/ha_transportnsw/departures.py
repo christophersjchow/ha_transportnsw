@@ -68,10 +68,12 @@ def build_departures_payload(
     origin_name: str,
     destination_name: str,
     attribution: str,
+    journey_display_name: str | None = None,
 ) -> tuple[str | None, dict[str, Any]]:
     """Return the next departure timestamp and version 1 card attributes.
 
     Each row represents the first service leg of a destination-filtered journey.
+    The configured journey display name overrides the resolved origin stop name.
     The card's headsign is the journey destination because the source API does
     not expose a first-leg headsign separately.
     """
@@ -135,9 +137,12 @@ def build_departures_payload(
     departures = [departure for _, departure in rows]
     state = departures[0]["estimated"] if departures else None
 
+    configured_name = (
+        journey_display_name.strip() if isinstance(journey_display_name, str) else ""
+    )
     attributes = {
         "departures_version": DEPARTURES_VERSION,
-        "stop_name": resolved_stop_name or origin_name,
+        "stop_name": configured_name or resolved_stop_name or origin_name,
         "departures": departures,
         "attribution": attribution,
     }
