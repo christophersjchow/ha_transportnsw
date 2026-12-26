@@ -21,10 +21,6 @@ from homeassistant.util import dt as dt_util
 
 from .data_utils import extract_from_hierarchy, get_journey_data  # noqa: F401
 from .polling_utils import calculate_auto_poll_interval, evaluate_poll_window
-from .sensor_options import (
-    get_optional_sensors as get_optional_sensors,
-    set_optional_sensors as set_optional_sensors,
-)
 from .const import (
     API_DAILY_LIMIT,
     CONF_END_TIME,

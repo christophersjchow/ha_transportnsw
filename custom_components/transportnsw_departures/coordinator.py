@@ -1,4 +1,4 @@
-"""Transport NSW Mk II DataUpdateCoordinator."""
+"""Transport NSW Departures DataUpdateCoordinator."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from .const import (
     AVERAGE_CALLS_PER_JOURNEY,
     CONF_ALERT_SEVERITY,
     CONF_ALERT_TYPES,
-    CONF_ALERTS_SENSOR,
+    CONF_INCLUDE_ALERTS,
     CONF_API_PERCENT,
     CONF_DESTINATION_ID,
     CONF_DESTINATION_TRANSPORT_TYPE,
@@ -87,7 +87,7 @@ async def store_api_data(api_store: Store, api_calls: int) -> int:
 
 
 class TransportNSWCoordinator(DataUpdateCoordinator):
-    """Transport NSW Mk II coordinator."""
+    """Transport NSW Departures coordinator."""
 
     def __init__(
         self, hass: HomeAssistant, config_entry: TransportNSWConfigEntry
@@ -229,7 +229,7 @@ class TransportNSWCoordinator(DataUpdateCoordinator):
                             subentry.data[CONF_RUN_FILTER],
                             subentry.data[CONF_TRIPS_TO_CREATE],
                             True,  # I need some of the info that's provided by this attribute, regardless of the users' requirements
-                            subentry.data[CONF_ALERTS_SENSOR],
+                            subentry.data[CONF_INCLUDE_ALERTS],
                             subentry.data[CONF_ALERT_SEVERITY],
                             subentry.data[CONF_ALERT_TYPES],
                             subentry.data[CONF_MAX_CHANGES],

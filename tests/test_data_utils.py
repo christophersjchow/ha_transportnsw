@@ -9,7 +9,7 @@ from unittest import TestCase
 DATA_UTILS_PATH = (
     Path(__file__).resolve().parents[1]
     / "custom_components"
-    / "ha_transportnsw"
+    / "transportnsw_departures"
     / "data_utils.py"
 )
 DATA_UTILS_SPEC = spec_from_file_location("transportnsw_data_utils", DATA_UTILS_PATH)
