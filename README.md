@@ -4,6 +4,9 @@
   <img src="custom_components/transportnsw_departures/brand/icon@2x.png" width="160" alt="Transport for NSW logo">
 </p>
 
+[![Python checks](https://github.com/christophersjchow/ha-transportnsw-departures/actions/workflows/python-checks.yaml/badge.svg?branch=master)](https://github.com/christophersjchow/ha-transportnsw-departures/actions/workflows/python-checks.yaml)
+[![HACS validation](https://github.com/christophersjchow/ha-transportnsw-departures/actions/workflows/validate.yaml/badge.svg?branch=master)](https://github.com/christophersjchow/ha-transportnsw-departures/actions/workflows/validate.yaml)
+[![Hassfest](https://github.com/christophersjchow/ha-transportnsw-departures/actions/workflows/hassfest.yaml/badge.svg?branch=master)](https://github.com/christophersjchow/ha-transportnsw-departures/actions/workflows/hassfest.yaml)
 [![Latest release](https://img.shields.io/github/v/release/christophersjchow/ha-transportnsw-departures)](https://github.com/christophersjchow/ha-transportnsw-departures/releases)
 [![Release date](https://img.shields.io/github/release-date/christophersjchow/ha-transportnsw-departures)](https://github.com/christophersjchow/ha-transportnsw-departures/releases)
 [![Contributors](https://img.shields.io/github/contributors/christophersjchow/ha-transportnsw-departures)](https://github.com/christophersjchow/ha-transportnsw-departures/graphs/contributors)
