@@ -5,9 +5,9 @@
   "codeowners": ["@christophersjchow"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "lovelace"],
-  "documentation": "https://github.com/christophersjchow/ha_transportnsw",
+  "documentation": "https://github.com/christophersjchow/ha-transportnsw-departures",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/christophersjchow/ha_transportnsw/issues",
+  "issue_tracker": "https://github.com/christophersjchow/ha-transportnsw-departures/issues",
   "requirements": ["pytransportnswv2==3.3.3"],
   "version": "3.4.0"
 }
