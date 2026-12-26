@@ -118,6 +118,7 @@ from .const import (
     DEFAULT_TRIPS_TO_CREATE,
     MAX_MAX_CHANGES,
     MAX_TRIP_WAIT_TIME,
+    MAX_TRIPS_TO_CREATE,
     SUBENTRY_TYPE_JOURNEY,
     TFNSW_STOPFINDER,
 )
@@ -659,7 +660,7 @@ class JourneySubEntryFlowHandler(ConfigSubentryFlow):
                     default=user_input.get(
                         CONF_TRIPS_TO_CREATE, DEFAULT_TRIPS_TO_CREATE
                     ),
-                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=3)),
+                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_TRIPS_TO_CREATE)),
                 vol.Required(
                     CONF_START_TIME,
                     default=user_input.get(CONF_START_TIME, DEFAULT_START_TIME),

@@ -115,7 +115,7 @@
                         "run_filter": "Run name filter",
                         "max_changes": "Max changes",
                         "trip_wait_time": "Trip wait time",
-                        "trips_to_create": "Trips to create"
+                        "trips_to_create": "Journey options to request"
                     },
                     "data_description": {
                         "origin_transport_type": "Select one or more transport types to include for the start of the journey",
@@ -131,19 +131,19 @@
                 "sensors": {
                     "data": {
                         "alerts": "Include alerts?",
-                        "trips_to_create": "Trips to create",
+                        "trips_to_create": "Journey options to request",
                         "sensor_creation": "Optional sensors",
                         "start_time": "Poll start time",
                         "end_time": "Poll end time"
                     },
                     "data_description": {
                         "alerts": "Include alerts related to each journey",
-                        "trips_to_create": "How many trips should be shown (1 to 3)",
+                        "trips_to_create": "How many journey options to request (1 to 6; Transport NSW may return fewer)",
                         "sensor_creation": "Which optional sensors to create",
                         "start_time": "The time of day that journey polling should start",
                         "end_time": "The time of day that journey polling should stop"
                     },
-                    "description": "Here you can choose if an alerts sensor should be created, when journey polling should be active, how many consecutive journeys should be created and what types of sensors each journey should include - by default only the 'due' sensor and origin/destination device trackers will be created.{multi_destination_suggestion}",
+                    "description": "Here you can choose if an alerts sensor should be created, when journey polling should be active, how many journey options to request and what types of sensors each journey should include - by default only the 'due' sensor and origin/destination device trackers will be created.{multi_destination_suggestion}",
                     "title": "{journey_name}"
                 },
                 "alerts": {
