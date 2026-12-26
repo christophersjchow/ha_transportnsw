@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing version tag to publish, for example v3.4.0
+        description: Existing version tag to publish, for example v4.0.0
         required: true
         type: string
 
@@ -30,16 +30,16 @@ jobs:
         run: python -m pip install --disable-pip-version-check -r requirements_test.txt
 
       - name: Run unit tests with pure-module coverage
-        run: coverage run --include='*/custom_components/ha_transportnsw/departures.py,*/custom_components/ha_transportnsw/data_utils.py' -m unittest discover -s tests -v
+        run: coverage run --include='*/custom_components/transportnsw_departures/departures.py,*/custom_components/transportnsw_departures/data_utils.py,*/custom_components/transportnsw_departures/polling_utils.py' -m unittest discover -s tests -v
 
       - name: Enforce pure-module coverage
-        run: coverage report --include='*/custom_components/ha_transportnsw/departures.py,*/custom_components/ha_transportnsw/data_utils.py' --fail-under=100
+        run: coverage report --include='*/custom_components/transportnsw_departures/departures.py,*/custom_components/transportnsw_departures/data_utils.py,*/custom_components/transportnsw_departures/polling_utils.py' --fail-under=100
 
       - name: Lint integration and tests
-        run: ruff check custom_components/ha_transportnsw tests scripts
+        run: ruff check custom_components/transportnsw_departures tests scripts
 
       - name: Check Python formatting
-        run: ruff format --check custom_components/ha_transportnsw tests scripts
+        run: ruff format --check custom_components/transportnsw_departures tests scripts
 
       - name: Validate HACS integration
         uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main

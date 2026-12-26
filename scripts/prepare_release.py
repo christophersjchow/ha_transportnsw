@@ -50,7 +50,7 @@ def main() -> None:
     parser.add_argument(
         "--manifest",
         type=Path,
-        default=Path("custom_components/ha_transportnsw/manifest.json"),
+        default=Path("custom_components/transportnsw_departures/manifest.json"),
     )
     parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
     parser.add_argument("--output", type=Path, default=Path("release-notes.md"))
