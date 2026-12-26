@@ -62,9 +62,7 @@ class ExtractFromHierarchyTest(TestCase):
         self.assertEqual(
             extract_from_hierarchy(None, "value", default="missing"), "missing"
         )
-        self.assertEqual(
-            extract_from_hierarchy({}, None, default="missing"), "missing"
-        )
+        self.assertEqual(extract_from_hierarchy({}, None, default="missing"), "missing")
 
     def test_returns_default_for_missing_dict_key(self) -> None:
         self.assertEqual(
