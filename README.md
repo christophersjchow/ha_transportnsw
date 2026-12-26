@@ -94,7 +94,7 @@ Some of the sensors have their own additional attributes:
 - Device tracker: The stop name and ID are included.
 
 ## Automatic update interval
-At the config entry level you can set the update interval in the traditional fashion, or set it to `automatic`.  The integration maintains a rolling average of how many API calls are used at each poll - when on automatic that information, along with how many API calls are left from the daily allocation and how far through the day it is, to determine an appropriate update interval.  If new journeys are created or removed they will be catered for automatically.
+At the config entry level you can set the update interval in the traditional fashion, or set it to `automatic`. The integration maintains a rolling average of API calls per poll and uses the remaining daily allocation to choose an interval. If no further polls fit in the allocation, it waits until the configured polling window closes. New journeys are included automatically.
 
 ![Integration polling and daily API allocation options](https://github.com/andystewart999/ha_integration_resources/blob/main/documentation/ha_transportnsw/1_config_entry_options.png)
 

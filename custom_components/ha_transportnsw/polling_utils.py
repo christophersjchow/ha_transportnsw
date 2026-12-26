@@ -54,8 +54,9 @@ def calculate_auto_poll_interval(
                 int((minutes_until_last_window / max_polls) * 60) + 1
             )
         else:
-            # The allowance rounded down to zero polls, so there is no divisor.
-            min_refresh_rate_secs = min_auto_scan_interval
+            # No more polls fit in the remaining allowance. Wait until the
+            # configured window ends instead of immediately spending more quota.
+            min_refresh_rate_secs = int(max(minutes_until_last_window, 0) * 60) + 1
     else:
         min_refresh_rate_secs = min_auto_scan_interval
 

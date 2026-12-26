@@ -86,7 +86,7 @@ class CalculateAutoPollIntervalTest(TestCase):
 
         self.assertEqual(interval, 5)
 
-    def test_uses_minimum_interval_when_no_polls_are_allocated(self) -> None:
+    def test_waits_until_poll_window_closes_when_no_polls_are_allocated(self) -> None:
         cases = (
             ("daily quota exhausted", {"daily_api_calls": 60_000}),
             ("positive remainder rounds down", {"daily_api_calls": 59_999}),
@@ -100,4 +100,14 @@ class CalculateAutoPollIntervalTest(TestCase):
                     **case,
                 )
 
-                self.assertEqual(interval, 5)
+                self.assertEqual(interval, 10 * 60 * 60 + 1)
+
+    def test_uses_minimum_interval_when_poll_window_has_ended(self) -> None:
+        interval = self.calculate(
+            daily_api_calls=60_000,
+            rolling_average_api_calls=3,
+            end_time="11:00:00",
+            now=datetime(2026, 1, 1, 12),
+        )
+
+        self.assertEqual(interval, 5)
