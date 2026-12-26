@@ -216,7 +216,7 @@ async def async_setup_entry(
 
 
 class TransportNSWDeviceTracker(CoordinatorEntity, TrackerEntity):
-    """Transport NSW Mk II device tracker."""
+    """Transport NSW Departures device tracker."""
 
     # _attr_entity_category = None
 

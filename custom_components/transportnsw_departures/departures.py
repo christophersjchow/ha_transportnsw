@@ -42,6 +42,22 @@ def _parse_timestamp(value: Any) -> tuple[str, datetime] | None:
     return value, parsed
 
 
+def _alert_notice(alerts: Any) -> str | None:
+    """Turn raw Transport NSW journey alerts into a card notice string."""
+    if not isinstance(alerts, list):
+        return None
+
+    notices: list[str] = []
+    for raw_alert in alerts:
+        alert = _as_mapping(raw_alert)
+        properties = _as_mapping(alert.get("properties"))
+        notice = properties.get("smsText") or properties.get("speechText")
+        if isinstance(notice, str) and notice.strip() and notice not in notices:
+            notices.append(notice.strip())
+
+    return " · ".join(notices) or None
+
+
 def _departure_id(
     journey: Mapping[str, Any],
     *,
@@ -131,6 +147,18 @@ def build_departures_payload(
             "realtime": delay_seconds != 0,
             "delay": delay_seconds,
         }
+        occupancy = transport.get("occupancy")
+        if isinstance(occupancy, str) and occupancy:
+            departure["occupancy"] = occupancy
+
+        carriage_detail = transport.get("carriage_detail")
+        if isinstance(carriage_detail, list):
+            departure["occupancy_detail"] = carriage_detail
+
+        notice = _alert_notice(journey.get("alerts"))
+        if notice:
+            departure["notice"] = notice
+
         rows.append((estimated[1], departure))
 
     rows.sort(key=lambda row: row[0])
@@ -146,4 +174,15 @@ def build_departures_payload(
         "departures": departures,
         "attribution": attribution,
     }
+    if departures:
+        # Keep the next service's occupancy available at the sensor level for
+        # dashboards and the bundled carriage occupancy card. Departures-card
+        # versions that add native occupancy rendering can use the same values
+        # from each departure row.
+        next_departure = departures[0]
+        if "occupancy" in next_departure:
+            attributes["occupancy"] = next_departure["occupancy"]
+        if "occupancy_detail" in next_departure:
+            attributes["occupancy_detail"] = next_departure["occupancy_detail"]
+
     return state, attributes
