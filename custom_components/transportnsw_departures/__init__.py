@@ -107,7 +107,9 @@ async def get_migration_data(hass: HomeAssistant, yaml_entry):
                 else DEFAULT_FIRST_LEG_DEVICE_TRACKER
             ),
             CONF_LAST_LEG_DEVICE_TRACKER: (
-                "always" if include_realtime_location else DEFAULT_LAST_LEG_DEVICE_TRACKER
+                "always"
+                if include_realtime_location
+                else DEFAULT_LAST_LEG_DEVICE_TRACKER
             ),
             CONF_ORIGIN_DEVICE_TRACKER: DEFAULT_ORIGIN_DEVICE_TRACKER,
             CONF_DESTINATION_DEVICE_TRACKER: DEFAULT_DESTINATION_DEVICE_TRACKER,

@@ -38,9 +38,7 @@ async def async_setup_entry(
         if subentry.subentry_type == SUBENTRY_TYPE_JOURNEY
     ]
     for entity in entities:
-        async_add_entities(
-            [entity], config_subentry_id=entity.subentry.subentry_id
-        )
+        async_add_entities([entity], config_subentry_id=entity.subentry.subentry_id)
 
 
 class TransportNSWDeparturesSensor(CoordinatorEntity, SensorEntity):
@@ -68,9 +66,7 @@ class TransportNSWDeparturesSensor(CoordinatorEntity, SensorEntity):
     def device_info(self) -> dict[str, Any]:
         """Return the journey device associated with this sensor."""
         return {
-            "identifiers": {
-                (DOMAIN, f"{self.subentry.subentry_id}_departure_board")
-            },
+            "identifiers": {(DOMAIN, f"{self.subentry.subentry_id}_departure_board")},
             "name": (
                 f"{self.subentry.data[CONF_ORIGIN_NAME]} to "
                 f"{self.subentry.data[CONF_DESTINATION_NAME]} departure board"

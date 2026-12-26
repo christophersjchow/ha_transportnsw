@@ -617,9 +617,7 @@ class JourneySubEntryFlowHandler(ConfigSubentryFlow):
             {
                 vol.Required(
                     CONF_ALERT_SEVERITY,
-                    default=user_input.get(
-                        CONF_ALERT_SEVERITY, DEFAULT_ALERT_SEVERITY
-                    ),
+                    default=user_input.get(CONF_ALERT_SEVERITY, DEFAULT_ALERT_SEVERITY),
                 ): selector(
                     {
                         "select": {
@@ -664,21 +662,18 @@ class JourneySubEntryFlowHandler(ConfigSubentryFlow):
         if user_input is not None:
             tracker_options = user_input.get("device_trackers", {})
             self._input_data["device_trackers"] = tracker_options
-            self._input_data[CONF_INCLUDE_REALTIME_LOCATION] = (
-                tracker_options.get(CONF_FIRST_LEG_DEVICE_TRACKER, "never")
-                != "never"
-                or tracker_options.get(CONF_LAST_LEG_DEVICE_TRACKER, "never")
-                in {"if_not_duplicated", "always"}
-            )
+            self._input_data[CONF_INCLUDE_REALTIME_LOCATION] = tracker_options.get(
+                CONF_FIRST_LEG_DEVICE_TRACKER, "never"
+            ) != "never" or tracker_options.get(
+                CONF_LAST_LEG_DEVICE_TRACKER, "never"
+            ) in {"if_not_duplicated", "always"}
 
             if self.source == SOURCE_RECONFIGURE:
                 destination_ids = "_".join(self._input_data[CONF_DESTINATION_ID])
                 return self.async_update_reload_and_abort(
                     self._get_entry(),
                     self._get_reconfigure_subentry(),
-                    unique_id=(
-                        f"{self._input_data[CONF_ORIGIN_ID]}_{destination_ids}"
-                    ),
+                    unique_id=(f"{self._input_data[CONF_ORIGIN_ID]}_{destination_ids}"),
                     data=self._input_data,
                     title=self._input_data.get(
                         "user_title", self._get_reconfigure_subentry().title
