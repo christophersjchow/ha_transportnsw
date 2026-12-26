@@ -20,7 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, selector
 from homeassistant.util import dt as dt_util
 
-from .data_utils import extract_from_hierarchy, get_journey_data
+from .data_utils import extract_from_hierarchy, get_journey_data  # noqa: F401
 from .const import (
     API_DAILY_LIMIT,
     CONF_CHANGES_SENSOR,
