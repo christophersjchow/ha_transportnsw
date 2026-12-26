@@ -1,4 +1,4 @@
-"""The Transport NSW Mk II integration."""
+"""The Transport NSW Departures integration."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from homeassistant.helpers.storage import Store
 from .const import (
     CONF_ALERT_SEVERITY,
     CONF_ALERT_TYPES,
-    CONF_ALERTS_SENSOR,
+    CONF_INCLUDE_ALERTS,
     CONF_DESTINATION_DEVICE_TRACKER,
     CONF_DESTINATION_ID,
     CONF_DESTINATION_NAME,
@@ -37,10 +37,8 @@ from .const import (
     CONF_ORIGIN_ID,
     CONF_ORIGIN_NAME,
     CONF_ORIGIN_TRANSPORT_TYPE,
-    CONF_RETURN_INFO,
     CONF_ROUTE_FILTER,
     CONF_RUN_FILTER,
-    CONF_SENSOR_CREATION,
     CONF_START_TIME,
     CONF_TRIP_WAIT_TIME,
     CONF_TRIPS_TO_CREATE,
@@ -66,8 +64,6 @@ from .coordinator import (
 from .helpers import (
     check_stops,
     delete_legacy_storage,
-    get_optional_sensors,
-    set_optional_sensors,
 )
 from .www import JSModuleRegistration
 
@@ -86,7 +82,6 @@ async def get_migration_data(hass: HomeAssistant, yaml_entry):
         destination_id = str(yaml_entry[CONF_DESTINATION_ID])
         transport_type = yaml_entry.get("transport_type", 0)
         trip_wait_time = yaml_entry.get(CONF_TRIP_WAIT_TIME, 0)
-        return_info = yaml_entry[CONF_RETURN_INFO]
         trips_to_create = yaml_entry.get(CONF_TRIPS_TO_CREATE, 1)
         route_filter = yaml_entry.get(CONF_ROUTE_FILTER, "")
         max_changes = 5
@@ -102,23 +97,21 @@ async def get_migration_data(hass: HomeAssistant, yaml_entry):
         origin_transport_type = [transport_type]
         destination_transport_type = [transport_type]
 
-        # Get the full list of sensors based on the imported 'return_info'
-        sensor_options = set_optional_sensors(return_info)
-
         # Alerts
         include_alerts = alert_severity != "none"
 
-        # Real-time location
-        if include_realtime_location:
-            sensor_options["origin_sensors"][CONF_FIRST_LEG_DEVICE_TRACKER] = True
-            sensor_options["destination_sensors"][CONF_LAST_LEG_DEVICE_TRACKER] = (
+        device_trackers = {
+            CONF_FIRST_LEG_DEVICE_TRACKER: (
                 "always"
-            )
-        else:
-            sensor_options["origin_sensors"][CONF_FIRST_LEG_DEVICE_TRACKER] = False
-            sensor_options["destination_sensors"][CONF_LAST_LEG_DEVICE_TRACKER] = (
-                "never"
-            )
+                if include_realtime_location
+                else DEFAULT_FIRST_LEG_DEVICE_TRACKER
+            ),
+            CONF_LAST_LEG_DEVICE_TRACKER: (
+                "always" if include_realtime_location else DEFAULT_LAST_LEG_DEVICE_TRACKER
+            ),
+            CONF_ORIGIN_DEVICE_TRACKER: DEFAULT_ORIGIN_DEVICE_TRACKER,
+            CONF_DESTINATION_DEVICE_TRACKER: DEFAULT_DESTINATION_DEVICE_TRACKER,
+        }
 
         # We need the stop names for the title, so get them now
         # stop_data = check_stops(api_key, [origin_id, destination_id])
@@ -147,15 +140,13 @@ async def get_migration_data(hass: HomeAssistant, yaml_entry):
             CONF_TRIP_WAIT_TIME: trip_wait_time,
             CONF_TRIPS_TO_CREATE: trips_to_create,
             CONF_INCLUDE_REALTIME_LOCATION: include_realtime_location,
+            "device_trackers": device_trackers,
             CONF_ROUTE_FILTER: route_filter,
             CONF_MAX_CHANGES: max_changes,
-            CONF_SENSOR_CREATION: "custom",
-            CONF_ALERTS_SENSOR: include_alerts,
+            CONF_INCLUDE_ALERTS: include_alerts,
             CONF_ALERT_SEVERITY: alert_severity,
             CONF_ALERT_TYPES: alert_types,
         }
-
-        subentry_data.update(sensor_options)
 
         return (
             api_key,
@@ -349,7 +340,7 @@ async def async_setup(hass: HomeAssistant, config_entry: TransportNSWConfigEntry
                     persistent_notification.create(
                         hass,
                         f"Failed to import legacy configuration.yaml entries for API key ending `{api_key[-4:]}` with error `{error}`.  Please review those entries, or recreate them manually via 'Devices & Services'.\n\nNote that support for migrating legacy entries will be removed with HA release 2026.6.",
-                        title="Transport NSW Mk II",
+                        title="Transport NSW Departures",
                         notification_id=f"{DOMAIN}_{api_key}",
                     )
 
@@ -377,7 +368,7 @@ async def async_setup(hass: HomeAssistant, config_entry: TransportNSWConfigEntry
 async def async_setup_entry(
     hass: HomeAssistant, config_entry: TransportNSWConfigEntry
 ) -> bool:
-    """Set up the ha_transportnsw integration from a config entry."""
+    """Set up the transportnsw_departures integration from a config entry."""
 
     # We need to register the Frontend .JS module, which will be unloaded if the Integration is itself unloaded or reloaded by the user
     # We have to do this here as async_setup is only ever called at HA startup, never again for an Integration reload
@@ -408,35 +399,6 @@ async def async_setup_entry(
 
     except Exception as ex:
         _LOGGER.error(f"Error registering frontend module: {ex}")
-
-    try:
-        # Force a quick check and update of the selected sensors if 'verbose', this catches all future sensors that are created
-        for subentry in config_entry.subentries.values():
-            if subentry.subentry_type == SUBENTRY_TYPE_JOURNEY:
-                sensor_creation_option = subentry.data.get(CONF_SENSOR_CREATION, "none")
-                if sensor_creation_option == "verbose":
-                    # Make a copy of the data, update it and then re-save it
-                    # This allows us to automatically enable the creation of any new
-                    # sensors since the user previously selected 'all sensors' and would
-                    # reasonably expect new sensors to appear automatically
-
-                    current_sensor_options = get_optional_sensors(subentry.data.copy())
-                    new_sensor_options = set_optional_sensors(sensor_creation_option)
-
-                    if new_sensor_options != current_sensor_options:
-                        # Only update if the options are different
-                        new_data = subentry.data.copy()
-                        new_data.update(new_sensor_options)
-
-                        hass.config_entries.async_update_subentry(
-                            config_entry, subentry, data=new_data
-                        )
-                        _LOGGER.info("Updated sensor options")
-                    else:
-                        _LOGGER.debug("Sensors options unchanged")
-
-    except Exception as ex:
-        _LOGGER.error(f"Error updating optional sensors: {ex}")
 
     try:
         # Initialise the persistent api_data storage

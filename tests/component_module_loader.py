@@ -8,9 +8,9 @@ from types import ModuleType
 import sys
 
 COMPONENT_PATH = (
-    Path(__file__).resolve().parents[1] / "custom_components" / "ha_transportnsw"
+    Path(__file__).resolve().parents[1] / "custom_components" / "transportnsw_departures"
 )
-PACKAGE_NAME = "ha_transportnsw_test_package"
+PACKAGE_NAME = "transportnsw_departures_test_package"
 
 if PACKAGE_NAME not in sys.modules:
     package = ModuleType(PACKAGE_NAME)

@@ -1,4 +1,4 @@
-"""Config flow for Transport NSW Mk II integration."""
+"""Config flow for Transport NSW Departures integration."""
 
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ async def validate_input(hass: HomeAssistant, data: dict[str, Any]) -> None:
 
 
 class TransportNSWConfigFlowHandler(ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for Transport NSW Mk II"""
+    """Handle a config flow for Transport NSW Departures"""
 
     VERSION = 3
     MINOR_VERSION = 0
@@ -149,7 +149,7 @@ class TransportNSWConfigFlowHandler(ConfigFlow, domain=DOMAIN):
                     # We don't have an update listener in place (it causes problems when adding multiple subentries in one go) so we need to force a reload ourselves, rather than just doing the entry update and having a listener catch it
                     return self.async_update_reload_and_abort(
                         config_entry,
-                        title=f"Transport NSW Mk II ({user_input[CONF_API_KEY][-4:]})",
+                        title=f"Transport NSW Departures ({user_input[CONF_API_KEY][-4:]})",
                         unique_id=user_input[CONF_API_KEY],
                         data=combined_data,
                         reload_even_if_entry_is_unchanged=False,
@@ -162,7 +162,7 @@ class TransportNSWConfigFlowHandler(ConfigFlow, domain=DOMAIN):
                         async_create_notification(
                             self.hass,
                             f"Skipping the migration of legacy configuration.yaml entries for API key ending `{user_input[CONF_API_KEY][-4:]}` as they've already been imported, or there's already a config entry with the same key.\n\nPlease remove those entries from configuration.yaml.",
-                            title="Transport NSW Mk II",
+                            title="Transport NSW Departures",
                             notification_id=f"{DOMAIN}_{user_input[CONF_API_KEY]}_unique_check",
                         )
 
@@ -187,7 +187,7 @@ class TransportNSWConfigFlowHandler(ConfigFlow, domain=DOMAIN):
                     async_create_notification(
                         self.hass,
                         f"Successfully imported legacy configuration.yaml entries for API key ending `{user_input[CONF_API_KEY][-4:]}` - please remove those entries from configuration.yaml.",
-                        title="Transport NSW Mk II",
+                        title="Transport NSW Departures",
                         notification_id=f"{DOMAIN}_{user_input[CONF_API_KEY]}",
                     )
 
@@ -198,7 +198,7 @@ class TransportNSWConfigFlowHandler(ConfigFlow, domain=DOMAIN):
 
                 # Actually create the config entry (and optionally the subentries if we're importing)
                 return self.async_create_entry(
-                    title=f"Transport NSW Mk II ({user_input[CONF_API_KEY][-4:]})",
+                    title=f"Transport NSW Departures ({user_input[CONF_API_KEY][-4:]})",
                     data=self._input_data,
                     subentries=subentry_data,
                 )

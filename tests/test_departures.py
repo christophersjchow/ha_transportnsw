@@ -9,7 +9,7 @@ from unittest import TestCase
 DEPARTURES_MODULE_PATH = (
     Path(__file__).resolve().parents[1]
     / "custom_components"
-    / "ha_transportnsw"
+    / "transportnsw_departures"
     / "departures.py"
 )
 DEPARTURES_SPEC = spec_from_file_location(
@@ -23,7 +23,7 @@ build_departures_payload = DEPARTURES_MODULE.build_departures_payload
 CONST_MODULE_PATH = (
     Path(__file__).resolve().parents[1]
     / "custom_components"
-    / "ha_transportnsw"
+    / "transportnsw_departures"
     / "const.py"
 )
 CONST_SPEC = spec_from_file_location("transportnsw_const", CONST_MODULE_PATH)
@@ -298,6 +298,74 @@ class BuildDeparturesPayloadTest(TestCase):
         )
 
         self.assertEqual(attributes["stop_name"], "To Epping Station")
+
+    def test_exposes_next_departure_occupancy_on_the_source_sensor(self) -> None:
+        journey = make_journey(
+            scheduled="2026-12-25T10:00:00Z",
+            estimated="2026-12-25T10:00:00Z",
+        )
+        carriage_detail = [
+            {"carriage": "A", "occupancy": 1},
+            {"carriage": "B", "occupancy": 2},
+        ]
+        journey["origin_transport_detail"].update(
+            {"occupancy": "FEW_SEATS", "carriage_detail": carriage_detail}
+        )
+
+        _, attributes = build_departures_payload(
+            [journey],
+            origin_name="Central",
+            destination_name="Epping Station",
+            attribution="Transport NSW",
+        )
+
+        departure = attributes["departures"][0]
+        self.assertEqual(departure["occupancy"], "FEW_SEATS")
+        self.assertEqual(departure["occupancy_detail"], carriage_detail)
+        self.assertEqual(attributes["occupancy"], "FEW_SEATS")
+        self.assertEqual(attributes["occupancy_detail"], carriage_detail)
+
+    def test_maps_transport_nsw_alert_text_to_departure_notice(self) -> None:
+        journey = make_journey(
+            scheduled="2026-12-25T10:00:00Z",
+            estimated="2026-12-25T10:00:00Z",
+        )
+        journey["alerts"] = [
+            {"properties": {"smsText": "Minor timetable adjustment"}},
+            {"properties": {"smsText": "Minor timetable adjustment"}},
+        ]
+
+        _, attributes = build_departures_payload(
+            [journey],
+            origin_name="Central",
+            destination_name="Epping Station",
+            attribution="Transport NSW",
+        )
+
+        self.assertEqual(
+            attributes["departures"][0]["notice"], "Minor timetable adjustment"
+        )
+
+    def test_skips_alerts_without_usable_notice_text(self) -> None:
+        journey = make_journey(
+            scheduled="2026-12-25T10:00:00Z",
+            estimated="2026-12-25T10:00:00Z",
+        )
+        journey["alerts"] = [
+            None,
+            {"properties": {"smsText": ""}},
+            {"properties": {"speechText": "   "}},
+            {"properties": {"speechText": "Use platform 2"}},
+        ]
+
+        _, attributes = build_departures_payload(
+            [journey],
+            origin_name="Central",
+            destination_name="Epping Station",
+            attribution="Transport NSW",
+        )
+
+        self.assertEqual(attributes["departures"][0]["notice"], "Use platform 2")
 
     def test_uses_resolved_origin_name_when_a_device_tracker_moves(self) -> None:
         journey = make_journey(

@@ -39,7 +39,7 @@ class VehicleOccupancyCard extends HTMLElement {
               filter: [
                 {
                   domain: "sensor",
-                  integration: "ha_transportnsw",
+                  integration: "transportnsw_departures",
                 },
               ],
             },
@@ -98,7 +98,7 @@ class VehicleOccupancyCard extends HTMLElement {
       computeHelper: (schema) => {
         switch (schema.name) {
           case "entity":
-            return "Select a Transport NSW Mk II sensor that contains detailed occupancy information";
+            return "Select a Transport NSW Departures sensor that contains detailed occupancy information";
           case "entity2":
             return "Optional entities whose states will rotate on the right-hand side of the card";
           case "rotation_interval":
@@ -140,7 +140,7 @@ class VehicleOccupancyCard extends HTMLElement {
   setConfig(config) {
     if (!config.entity) {
       throw new Error(
-        "You must specify a Transport NSW Mk II sensor that contains occupancy detail information"
+        "You must specify a Transport NSW Departures sensor that contains occupancy detail information"
       );
     }
 
@@ -215,7 +215,7 @@ class VehicleOccupancyCard extends HTMLElement {
       
       try {
           const result = await hass.connection.sendMessagePromise({
-              type: 'ha_transportnsw/version',
+              type: 'transportnsw_departures/version',
           });
           
           this.backendVersion = result.version
@@ -233,7 +233,7 @@ class VehicleOccupancyCard extends HTMLElement {
     // Show toast notification with reload action
     // Using hass-notification event instead of persistent_notification
     // because toast only appears in current session and gets immediate attention
-    const message = `Transport NSW Mk II version mismatch detected! Backend: ${this.backendVersion},  frontend: ${CARD_VERSION}`;
+    const message = `Transport NSW Departures version mismatch detected! Backend: ${this.backendVersion},  frontend: ${CARD_VERSION}`;
     
     this.dispatchEvent(
       new CustomEvent('hass-notification', {
@@ -650,10 +650,10 @@ customElements.define("ha-transportnsw-card", VehicleOccupancyCard);
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "ha-transportnsw-card",
-  name: "Transport NSW Mk II vehicle occupancy card",
+  name: "Transport NSW Departures vehicle occupancy card",
   preview: true,
   description: "A card to show graphical per-vehicle occupancy information",
-  documentationURL: "https://github.com/andystewart999/ha_transportnsw/",
+  documentationURL: "https://github.com/christophersjchow/ha-transportnsw-departures",
 
   getEntitySuggestion: (hass, entityId) => {
     const domain = entityId.split(".")[0];

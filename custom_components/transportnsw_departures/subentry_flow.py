@@ -1,4 +1,4 @@
-"""Subentry flow for Transport NSW Mk II integration."""
+"""Subentry flow for Transport NSW Departures integration."""
 
 from __future__ import annotations
 
@@ -37,82 +37,38 @@ from .const import (
     ALL_TRANSPORT_TYPE_STRING,
     CONF_ALERT_SEVERITY,
     CONF_ALERT_TYPES,
-    CONF_ALERTS_SENSOR,
-    CONF_CHANGES_SENSOR,
+    CONF_INCLUDE_ALERTS,
     CONF_CREATE_REVERSE_TRIP,
-    CONF_DELAY_SENSOR,
-    CONF_DESTINATION_DETAIL_SENSOR,
     CONF_DESTINATION_DEVICE_TRACKER,
     CONF_DESTINATION_ID,
     CONF_DESTINATION_NAME,
-    CONF_DESTINATION_NAME_SENSOR,
     CONF_DESTINATION_TRANSPORT_TYPE,
-    CONF_DURATION_SENSOR,
     CONF_END_TIME,
-    CONF_FIRST_LEG_DEPARTURE_TIME_SENSOR,
     CONF_FIRST_LEG_DEVICE_TRACKER,
-    CONF_FIRST_LEG_LINE_NAME_SENSOR,
-    CONF_FIRST_LEG_LINE_NAME_SHORT_SENSOR,
-    CONF_FIRST_LEG_OCCUPANCY_DETAIL_SENSOR,
-    CONF_FIRST_LEG_OCCUPANCY_SENSOR,
-    CONF_FIRST_LEG_RUN_NAME_SENSOR,
-    CONF_FIRST_LEG_TRAIN_SET_SENSOR,
     CONF_INCLUDE_REALTIME_LOCATION,
     CONF_JOURNEY_DISPLAY_NAME,
-    CONF_LAST_LEG_ARRIVAL_TIME_SENSOR,
     CONF_LAST_LEG_DEVICE_TRACKER,
-    CONF_LAST_LEG_LINE_NAME_SENSOR,
-    CONF_LAST_LEG_LINE_NAME_SHORT_SENSOR,
-    CONF_LAST_LEG_OCCUPANCY_DETAIL_SENSOR,
-    CONF_LAST_LEG_OCCUPANCY_SENSOR,
-    CONF_LAST_LEG_RUN_NAME_SENSOR,
-    CONF_LAST_LEG_TRAIN_SET_SENSOR,
     CONF_MAX_CHANGES,
-    CONF_ORIGIN_DETAIL_SENSOR,
     CONF_ORIGIN_DEVICE_TRACKER,
     CONF_ORIGIN_ID,
     CONF_ORIGIN_NAME,
-    CONF_ORIGIN_NAME_SENSOR,
     CONF_ORIGIN_TRANSPORT_TYPE,
     CONF_ORIGIN_TYPE,
     CONF_ROUTE_FILTER,
     CONF_RUN_FILTER,
-    CONF_SENSOR_CREATION,
     CONF_START_TIME,
     CONF_TRIP_WAIT_TIME,
     CONF_TRIPS_TO_CREATE,
     DEFAULT_ALERT_SEVERITY,
     DEFAULT_ALERT_TYPES,
-    DEFAULT_ALERTS_SENSOR,
-    DEFAULT_CHANGES_SENSOR,
+    DEFAULT_INCLUDE_ALERTS,
     DEFAULT_CREATE_REVERSE_TRIP,
-    DEFAULT_DELAY_SENSOR,
-    DEFAULT_DESTINATION_DETAIL_SENSOR,
     DEFAULT_DESTINATION_DEVICE_TRACKER,
-    DEFAULT_DESTINATION_NAME_SENSOR,
-    DEFAULT_DURATION_SENSOR,
     DEFAULT_END_TIME,
-    DEFAULT_FIRST_LEG_DEPARTURE_TIME_SENSOR,
     DEFAULT_FIRST_LEG_DEVICE_TRACKER,
-    DEFAULT_FIRST_LEG_LINE_NAME_SENSOR,
-    DEFAULT_FIRST_LEG_LINE_NAME_SHORT_SENSOR,
-    DEFAULT_FIRST_LEG_OCCUPANCY_DETAIL_SENSOR,
-    DEFAULT_FIRST_LEG_OCCUPANCY_SENSOR,
-    DEFAULT_FIRST_LEG_RUN_NAME_SENSOR,
-    DEFAULT_FIRST_LEG_TRAIN_SET_SENSOR,
-    DEFAULT_LAST_LEG_ARRIVAL_TIME_SENSOR,
     DEFAULT_LAST_LEG_DEVICE_TRACKER,
-    DEFAULT_LAST_LEG_LINE_NAME_SENSOR,
-    DEFAULT_LAST_LEG_LINE_NAME_SHORT_SENSOR,
-    DEFAULT_LAST_LEG_OCCUPANCY_DETAIL_SENSOR,
-    DEFAULT_LAST_LEG_OCCUPANCY_SENSOR,
-    DEFAULT_LAST_LEG_RUN_NAME_SENSOR,
-    DEFAULT_LAST_LEG_TRAIN_SET_SENSOR,
     DEFAULT_MAX_CHANGES,
-    DEFAULT_ORIGIN_DETAIL_SENSOR,
     DEFAULT_ORIGIN_DEVICE_TRACKER,
-    DEFAULT_ORIGIN_NAME_SENSOR,
-    DEFAULT_SENSOR_CREATION,
     DEFAULT_START_TIME,
     DEFAULT_TRANSPORT_TYPE,
     DEFAULT_TRIP_WAIT_TIME,
@@ -123,7 +79,7 @@ from .const import (
     SUBENTRY_TYPE_JOURNEY,
     TFNSW_STOPFINDER,
 )
-from .helpers import check_stops, get_device_trackers, set_optional_sensors
+from .helpers import check_stops, get_device_trackers
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -579,90 +535,37 @@ class JourneySubEntryFlowHandler(ConfigSubentryFlow):
             )
 
     async def async_step_sensors(self, user_input=None):
-        # Handle sensor options
-
-        """Handle options flow."""
+        """Configure the departure source and polling window."""
         errors: dict[str, str] = {}
         if user_input is not None:
             self._input_data.update(user_input)
 
-            if self._input_data[CONF_SENSOR_CREATION] != "custom":
-                user_input[CONF_INCLUDE_REALTIME_LOCATION] = True
-                self._input_data.update(user_input)
-
-                sensor_options = set_optional_sensors(
-                    self._input_data[CONF_SENSOR_CREATION]
-                )
-
-                # Add to the options
-                self._input_data.update(sensor_options)
-
-            # Check for errors
             start_time = time.fromisoformat(user_input[CONF_START_TIME])
             end_time = time.fromisoformat(user_input[CONF_END_TIME])
             if start_time >= end_time:
                 errors["base"] = "end_time_before_start_time"
-
-            if "base" not in errors:
-                # We may need to go to the alerts selection page, the custom sensors selection page, or both
-                if self._input_data[CONF_ALERTS_SENSOR]:
-                    # Show the alerts form - it will then show the custom sensors form if required
+            else:
+                if self._input_data[CONF_INCLUDE_ALERTS]:
                     return await self.async_step_alerts()
-                else:
-                    self._input_data.update(
-                        {CONF_ALERT_SEVERITY: "none", CONF_ALERT_TYPES: []}
-                    )
 
-                if self._input_data[CONF_SENSOR_CREATION] == "custom":
-                    # Show the next form so the user can select which sensors to create
-                    return await self.async_step_custom_sensors()
-
-                # No more flows to process so we can create/update the subentries as required
-                if self.source == SOURCE_RECONFIGURE:
-                    # We don't need to recreate the subentry, just refresh and reload the one we're reconfiguring
-                    unique_id_destination = "_".join(
-                        self._input_data[CONF_DESTINATION_ID]
-                    )
-
-                    # Continue to use the existing title, in case the user has renamed it
-                    return self.async_update_reload_and_abort(
-                        self._get_entry(),
-                        self._get_reconfigure_subentry(),
-                        unique_id=f"{self._input_data[CONF_ORIGIN_ID]}_{unique_id_destination}",
-                        data=self._input_data,
-                        title=self._input_data["user_title"],
-                    )
-
-                else:
-                    description_placeholders = create_subentries(
-                        self, self._get_entry(), self._input_data
-                    )
-
-                    # We don't have an update listener in place, it causes issues if adding multiple subentries in one go, so we force an update here
-                    await self.hass.config_entries.async_reload(
-                        self._get_entry().entry_id
-                    )
-
-                    return self.async_abort(
-                        reason="subentries_created",
-                        description_placeholders=description_placeholders,
-                    )
+                self._input_data.update(
+                    {CONF_ALERT_SEVERITY: "none", CONF_ALERT_TYPES: []}
+                )
+                return await self.async_step_device_trackers()
 
         if user_input is None:
             if self.source == SOURCE_RECONFIGURE:
                 config_subentry = self._get_reconfigure_subentry()
                 user_input = dict(config_subentry.data)
-
-                # Capture the subentry title in case the user has renamed it
-                user_input.update({"user_title": config_subentry.title})
+                user_input["user_title"] = config_subentry.title
             else:
                 user_input = {}
 
-        STEP_SENSORS_SCHEMA = vol.Schema(
+        schema = vol.Schema(
             {
                 vol.Required(
-                    CONF_ALERTS_SENSOR,
-                    default=user_input.get(CONF_ALERTS_SENSOR, DEFAULT_ALERTS_SENSOR),
+                    CONF_INCLUDE_ALERTS,
+                    default=user_input.get(CONF_INCLUDE_ALERTS, DEFAULT_INCLUDE_ALERTS),
                 ): bool,
                 vol.Required(
                     CONF_TRIPS_TO_CREATE,
@@ -680,452 +583,215 @@ class JourneySubEntryFlowHandler(ConfigSubentryFlow):
                     CONF_END_TIME,
                     default=user_input.get(CONF_END_TIME, DEFAULT_END_TIME),
                 ): TimeSelector(),
+            }
+        )
+
+        return self.async_show_form(
+            step_id="sensors",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input),
+            errors=errors,
+            last_step=False,
+            description_placeholders={
+                "journey_name": (
+                    f"{self._input_data[CONF_ORIGIN_NAME]} to "
+                    f"{self._input_data[CONF_DESTINATION_NAME]}"
+                )
+            },
+        )
+
+    async def async_step_alerts(self, user_input=None):
+        """Configure alert filtering for the journey source."""
+        if user_input is not None:
+            self._input_data.update(user_input)
+            return await self.async_step_device_trackers()
+
+        if user_input is None:
+            if self.source == SOURCE_RECONFIGURE:
+                config_subentry = self._get_reconfigure_subentry()
+                user_input = dict(config_subentry.data)
+                user_input["user_title"] = config_subentry.title
+            else:
+                user_input = {}
+
+        schema = vol.Schema(
+            {
                 vol.Required(
-                    CONF_SENSOR_CREATION,
+                    CONF_ALERT_SEVERITY,
                     default=user_input.get(
-                        CONF_SENSOR_CREATION, DEFAULT_SENSOR_CREATION
+                        CONF_ALERT_SEVERITY, DEFAULT_ALERT_SEVERITY
                     ),
                 ): selector(
                     {
                         "select": {
-                            "options": [
-                                "none",
-                                "changes_and_times",
-                                "verbose",
-                                "custom",
-                            ],
+                            "options": list(ALERT_PRIORITIES),
                             "mode": "dropdown",
-                            "translation_key": "sensor_creation_selector",
+                            "multiple": False,
+                            "translation_key": "alert_priority_selector",
+                        }
+                    }
+                ),
+                vol.Required(
+                    CONF_ALERT_TYPES,
+                    default=user_input.get(CONF_ALERT_TYPES, DEFAULT_ALERT_TYPES),
+                ): selector(
+                    {
+                        "select": {
+                            "options": DEFAULT_ALERT_TYPES,
+                            "mode": "list",
+                            "multiple": True,
+                            "translation_key": "alert_type_selector",
                         }
                     }
                 ),
             }
         )
 
-        multi_destination_suggestion = (
-            (
-                "\n\nAs this journey has multiple potential destinations you may want "
-                "to include one of the 'destination name' sensors, otherwise it won't "
-                "be obvious which destination each journey is using"
-            )
-            if len(self._input_data[CONF_DESTINATION_ID]) > 1
-            else ""
-        )
-
         return self.async_show_form(
-            step_id="sensors",
-            data_schema=STEP_SENSORS_SCHEMA,
-            errors=errors,
+            step_id="alerts",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input),
+            errors={},
             last_step=False,
             description_placeholders={
-                "journey_name": f"{self._input_data[CONF_ORIGIN_NAME]} to {self._input_data[CONF_DESTINATION_NAME]}",
-                "multi_destination_suggestion": multi_destination_suggestion,
+                "journey_name": (
+                    f"{self._input_data[CONF_ORIGIN_NAME]} to "
+                    f"{self._input_data[CONF_DESTINATION_NAME]}"
+                )
             },
         )
 
-    async def async_step_alerts(self, user_input=None):
-        # Handle alerts if requested
-
-        errors: dict[str, str] = {}
-
+    async def async_step_device_trackers(self, user_input=None):
+        """Configure optional location trackers and finish the journey setup."""
         if user_input is not None:
-            self._input_data.update(user_input)
-
-            if self._input_data[CONF_SENSOR_CREATION] == "custom":
-                # Show the 'custom sensors' options page, it will be responsible
-                # for updating the entry at the end
-                return await self.async_step_custom_sensors()
-            else:
-                # No more flows to process so we can create/update
-                # the subentries as required
-                if self.source == SOURCE_RECONFIGURE:
-                    unique_id_destination = "_".join(
-                        self._input_data[CONF_DESTINATION_ID]
-                    )
-
-                    # Continue to use the existing title, in case the
-                    # user has renamed it
-                    return self.async_update_reload_and_abort(
-                        self._get_entry(),
-                        self._get_reconfigure_subentry(),
-                        unique_id=f"{self._input_data[CONF_ORIGIN_ID]}_{unique_id_destination}",
-                        data=self._input_data,
-                    )
-                else:
-                    description_placeholders = create_subentries(
-                        self, self._get_entry(), self._input_data
-                    )
-                    await self.hass.config_entries.async_reload(
-                        self._get_entry().entry_id
-                    )
-
-                    return self.async_abort(
-                        reason="subentries_created",
-                        description_placeholders=description_placeholders,
-                    )
-
-        if user_input is None:
-            if self.source == SOURCE_RECONFIGURE:
-                config_subentry = self._get_reconfigure_subentry()
-                user_input = dict(config_subentry.data)
-
-                # Capture the subentry title in case the user has renamed it
-                user_input.update({"user_title": config_subentry.title})
-            else:
-                user_input = {}
-
-            alerts_schema = vol.Schema(
-                {
-                    vol.Required(
-                        CONF_ALERT_SEVERITY,
-                        default=user_input.get(
-                            CONF_ALERT_SEVERITY, DEFAULT_ALERT_SEVERITY
-                        ),
-                    ): selector(
-                        {
-                            "select": {
-                                "options": list(ALERT_PRIORITIES),
-                                "mode": "dropdown",
-                                "multiple": False,
-                                "translation_key": "alert_priority_selector",
-                            }
-                        }
-                    ),
-                    vol.Required(
-                        CONF_ALERT_TYPES,
-                        default=user_input.get(CONF_ALERT_TYPES, DEFAULT_ALERT_TYPES),
-                    ): selector(
-                        {
-                            "select": {
-                                "options": DEFAULT_ALERT_TYPES,
-                                "mode": "list",
-                                "multiple": True,
-                                "translation_key": "alert_type_selector",
-                            }
-                        }
-                    ),
-                }
+            tracker_options = user_input.get("device_trackers", {})
+            self._input_data["device_trackers"] = tracker_options
+            self._input_data[CONF_INCLUDE_REALTIME_LOCATION] = (
+                tracker_options.get(CONF_FIRST_LEG_DEVICE_TRACKER, "never")
+                != "never"
+                or tracker_options.get(CONF_LAST_LEG_DEVICE_TRACKER, "never")
+                in {"if_not_duplicated", "always"}
             )
 
-            if self._input_data[CONF_SENSOR_CREATION] == "custom":
-                last_step = False
-            else:
-                last_step = True
-
-            return self.async_show_form(
-                step_id="alerts",
-                data_schema=alerts_schema,
-                errors=errors,
-                last_step=last_step,
-                description_placeholders={
-                    "journey_name": f"{self._input_data[CONF_ORIGIN_NAME]} to {self._input_data[CONF_DESTINATION_NAME]}"
-                },
-            )
-
-    async def async_step_custom_sensors(self, user_input=None):
-        # Handle custom sensors if requested
-
-        if user_input is not None:
-            if (user_input["device_trackers"][CONF_FIRST_LEG_DEVICE_TRACKER]) or (
-                user_input["device_trackers"][CONF_LAST_LEG_DEVICE_TRACKER]
-                in ["if_not_duplicated", "always"]
-            ):
-                user_input[CONF_INCLUDE_REALTIME_LOCATION] = True
-            else:
-                user_input[CONF_INCLUDE_REALTIME_LOCATION] = False
-
-            self._input_data.update(user_input)
-
-            # This is the last step so create the subentries, unless we're
-            # reconfiguring in which case just update, reload and abort
             if self.source == SOURCE_RECONFIGURE:
-                # Continue to use the existing title, in case the user has renamed it
+                destination_ids = "_".join(self._input_data[CONF_DESTINATION_ID])
                 return self.async_update_reload_and_abort(
                     self._get_entry(),
                     self._get_reconfigure_subentry(),
-                    unique_id=f"{self._input_data[CONF_ORIGIN_ID]}_{self._input_data[CONF_DESTINATION_ID]}",
+                    unique_id=(
+                        f"{self._input_data[CONF_ORIGIN_ID]}_{destination_ids}"
+                    ),
                     data=self._input_data,
-                    title=self._input_data["user_title"],
-                )
-            else:
-                description_placeholders = create_subentries(
-                    self, self._get_entry(), self._input_data
+                    title=self._input_data.get(
+                        "user_title", self._get_reconfigure_subentry().title
+                    ),
                 )
 
-                await self.hass.config_entries.async_reload(self._get_entry().entry_id)
-
-                return self.async_abort(
-                    reason="subentries_created",
-                    description_placeholders=description_placeholders,
-                )
-
-        if user_input is None:
-            if self.source == SOURCE_RECONFIGURE:
-                config_subentry = self._get_reconfigure_subentry()
-                user_input = dict(config_subentry.data)
-            else:
-                user_input = {}
-                user_input["time_and_change_sensors"] = {}
-                user_input["origin_sensors"] = {}
-                user_input["destination_sensors"] = {}
-                user_input["device_trackers"] = {}
-
-            ADDITIONAL_SENSORS_SCHEMA = vol.Schema(
-                {
-                    vol.Required(
-                        CONF_CHANGES_SENSOR,
-                        default=user_input["time_and_change_sensors"].get(
-                            CONF_CHANGES_SENSOR, DEFAULT_CHANGES_SENSOR
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_DELAY_SENSOR,
-                        default=user_input["time_and_change_sensors"].get(
-                            CONF_DELAY_SENSOR, DEFAULT_DELAY_SENSOR
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_FIRST_LEG_DEPARTURE_TIME_SENSOR,
-                        default=user_input["time_and_change_sensors"].get(
-                            CONF_FIRST_LEG_DEPARTURE_TIME_SENSOR,
-                            DEFAULT_FIRST_LEG_DEPARTURE_TIME_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_LAST_LEG_ARRIVAL_TIME_SENSOR,
-                        default=user_input["time_and_change_sensors"].get(
-                            CONF_LAST_LEG_ARRIVAL_TIME_SENSOR,
-                            DEFAULT_LAST_LEG_ARRIVAL_TIME_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_DURATION_SENSOR,
-                        default=user_input["time_and_change_sensors"].get(
-                            CONF_DURATION_SENSOR, DEFAULT_DURATION_SENSOR
-                        ),
-                    ): bool,
-                }
+            description_placeholders = create_subentries(
+                self, self._get_entry(), self._input_data
             )
-
-            ORIGIN_SENSORS_SCHEMA = vol.Schema(
-                {
-                    vol.Required(
-                        CONF_ORIGIN_NAME_SENSOR,
-                        default=user_input["origin_sensors"].get(
-                            CONF_ORIGIN_NAME_SENSOR, DEFAULT_ORIGIN_NAME_SENSOR
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_ORIGIN_DETAIL_SENSOR,
-                        default=user_input["origin_sensors"].get(
-                            CONF_ORIGIN_DETAIL_SENSOR, DEFAULT_ORIGIN_DETAIL_SENSOR
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_FIRST_LEG_LINE_NAME_SENSOR,
-                        default=user_input["origin_sensors"].get(
-                            CONF_FIRST_LEG_LINE_NAME_SENSOR,
-                            DEFAULT_FIRST_LEG_LINE_NAME_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_FIRST_LEG_LINE_NAME_SHORT_SENSOR,
-                        default=user_input["origin_sensors"].get(
-                            CONF_FIRST_LEG_LINE_NAME_SHORT_SENSOR,
-                            DEFAULT_FIRST_LEG_LINE_NAME_SHORT_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_FIRST_LEG_OCCUPANCY_SENSOR,
-                        default=user_input["origin_sensors"].get(
-                            CONF_FIRST_LEG_OCCUPANCY_SENSOR,
-                            DEFAULT_FIRST_LEG_OCCUPANCY_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_FIRST_LEG_OCCUPANCY_DETAIL_SENSOR,
-                        default=user_input["origin_sensors"].get(
-                            CONF_FIRST_LEG_OCCUPANCY_DETAIL_SENSOR,
-                            DEFAULT_FIRST_LEG_OCCUPANCY_DETAIL_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_FIRST_LEG_RUN_NAME_SENSOR,
-                        default=user_input["origin_sensors"].get(
-                            CONF_FIRST_LEG_RUN_NAME_SENSOR,
-                            DEFAULT_FIRST_LEG_RUN_NAME_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_FIRST_LEG_TRAIN_SET_SENSOR,
-                        default=user_input["origin_sensors"].get(
-                            CONF_FIRST_LEG_TRAIN_SET_SENSOR,
-                            DEFAULT_FIRST_LEG_TRAIN_SET_SENSOR,
-                        ),
-                    ): bool,
-                }
-            )
-
-            DESTINATION_SENSORS_SCHEMA = vol.Schema(
-                {
-                    vol.Required(
-                        CONF_DESTINATION_NAME_SENSOR,
-                        default=user_input["destination_sensors"].get(
-                            CONF_DESTINATION_NAME_SENSOR,
-                            DEFAULT_DESTINATION_NAME_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_DESTINATION_DETAIL_SENSOR,
-                        default=user_input["destination_sensors"].get(
-                            CONF_DESTINATION_DETAIL_SENSOR,
-                            DEFAULT_DESTINATION_DETAIL_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_LAST_LEG_LINE_NAME_SENSOR,
-                        default=user_input["destination_sensors"].get(
-                            CONF_LAST_LEG_LINE_NAME_SENSOR,
-                            DEFAULT_LAST_LEG_LINE_NAME_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_LAST_LEG_LINE_NAME_SHORT_SENSOR,
-                        default=user_input["destination_sensors"].get(
-                            CONF_LAST_LEG_LINE_NAME_SHORT_SENSOR,
-                            DEFAULT_LAST_LEG_LINE_NAME_SHORT_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_LAST_LEG_OCCUPANCY_SENSOR,
-                        default=user_input["destination_sensors"].get(
-                            CONF_LAST_LEG_OCCUPANCY_SENSOR,
-                            DEFAULT_LAST_LEG_OCCUPANCY_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_LAST_LEG_OCCUPANCY_DETAIL_SENSOR,
-                        default=user_input["destination_sensors"].get(
-                            CONF_LAST_LEG_OCCUPANCY_DETAIL_SENSOR,
-                            DEFAULT_LAST_LEG_OCCUPANCY_DETAIL_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_LAST_LEG_RUN_NAME_SENSOR,
-                        default=user_input["destination_sensors"].get(
-                            CONF_LAST_LEG_RUN_NAME_SENSOR,
-                            DEFAULT_LAST_LEG_RUN_NAME_SENSOR,
-                        ),
-                    ): bool,
-                    vol.Required(
-                        CONF_LAST_LEG_TRAIN_SET_SENSOR,
-                        default=user_input["destination_sensors"].get(
-                            CONF_LAST_LEG_TRAIN_SET_SENSOR,
-                            DEFAULT_LAST_LEG_TRAIN_SET_SENSOR,
-                        ),
-                    ): bool,
-                }
-            )
-
-            DEVICE_TRACKER_SENSORS_SCHEMA = vol.Schema(
-                {
-                    vol.Required(
-                        CONF_FIRST_LEG_DEVICE_TRACKER,
-                        default=user_input["device_trackers"].get(
-                            CONF_FIRST_LEG_DEVICE_TRACKER,
-                            DEFAULT_FIRST_LEG_DEVICE_TRACKER,
-                        ),
-                    ): selector(
-                        {
-                            "select": {
-                                "options": ["never", "always"],
-                                "mode": "dropdown",
-                                "translation_key": "transport_device_tracker_selector",
-                            }
-                        }
-                    ),
-                    vol.Required(
-                        CONF_LAST_LEG_DEVICE_TRACKER,
-                        default=user_input["device_trackers"].get(
-                            CONF_LAST_LEG_DEVICE_TRACKER,
-                            DEFAULT_LAST_LEG_DEVICE_TRACKER,
-                        ),
-                    ): selector(
-                        {
-                            "select": {
-                                "options": ["never", "if_not_duplicated", "always"],
-                                "mode": "dropdown",
-                                "translation_key": "transport_device_tracker_selector",
-                            }
-                        }
-                    ),
-                    vol.Required(
-                        CONF_ORIGIN_DEVICE_TRACKER,
-                        default=user_input["device_trackers"].get(
-                            CONF_ORIGIN_DEVICE_TRACKER, DEFAULT_ORIGIN_DEVICE_TRACKER
-                        ),
-                    ): selector(
-                        {
-                            "select": {
-                                "options": [
-                                    "never",
-                                    "if_device_tracker_journey",
-                                    "always",
-                                ],
-                                "mode": "dropdown",
-                                "translation_key": "stops_device_tracker_selector",
-                            }
-                        }
-                    ),
-                    vol.Required(
-                        CONF_DESTINATION_DEVICE_TRACKER,
-                        default=user_input["device_trackers"].get(
-                            CONF_DESTINATION_DEVICE_TRACKER,
-                            DEFAULT_DESTINATION_DEVICE_TRACKER,
-                        ),
-                    ): selector(
-                        {
-                            "select": {
-                                "options": [
-                                    "never",
-                                    "if_device_tracker_journey",
-                                    "always",
-                                ],
-                                "mode": "dropdown",
-                                "translation_key": "stops_device_tracker_selector",
-                            }
-                        }
-                    ),
-                }
-            )
-
-            custom_schema = {
-                vol.Required("time_and_change_sensors"): section(
-                    ADDITIONAL_SENSORS_SCHEMA,
-                    {"collapsed": True},
-                ),
-                vol.Required("origin_sensors"): section(
-                    ORIGIN_SENSORS_SCHEMA,
-                    {"collapsed": True},
-                ),
-                vol.Required("destination_sensors"): section(
-                    DESTINATION_SENSORS_SCHEMA,
-                    {"collapsed": True},
-                ),
-                vol.Required("device_trackers"): section(
-                    DEVICE_TRACKER_SENSORS_SCHEMA,
-                    {"collapsed": True},
-                ),
-            }
-            description_placeholders = {
-                "journey_name": f"{self._input_data[CONF_ORIGIN_NAME]} to {self._input_data[CONF_DESTINATION_NAME]}"
-            }
-            return self.async_show_form(
-                step_id="custom_sensors",
-                data_schema=vol.Schema(custom_schema),
+            await self.hass.config_entries.async_reload(self._get_entry().entry_id)
+            return self.async_abort(
+                reason="subentries_created",
                 description_placeholders=description_placeholders,
-                last_step=True,
             )
+
+        if self.source == SOURCE_RECONFIGURE:
+            config_subentry = self._get_reconfigure_subentry()
+            user_input = dict(config_subentry.data)
+            user_input["user_title"] = config_subentry.title
+        else:
+            user_input = {}
+
+        stored_trackers = user_input.get("device_trackers", {})
+        tracker_schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_FIRST_LEG_DEVICE_TRACKER,
+                    default=stored_trackers.get(
+                        CONF_FIRST_LEG_DEVICE_TRACKER,
+                        DEFAULT_FIRST_LEG_DEVICE_TRACKER,
+                    ),
+                ): selector(
+                    {
+                        "select": {
+                            "options": ["never", "always"],
+                            "mode": "dropdown",
+                            "translation_key": "transport_device_tracker_selector",
+                        }
+                    }
+                ),
+                vol.Required(
+                    CONF_LAST_LEG_DEVICE_TRACKER,
+                    default=stored_trackers.get(
+                        CONF_LAST_LEG_DEVICE_TRACKER,
+                        DEFAULT_LAST_LEG_DEVICE_TRACKER,
+                    ),
+                ): selector(
+                    {
+                        "select": {
+                            "options": ["never", "if_not_duplicated", "always"],
+                            "mode": "dropdown",
+                            "translation_key": "transport_device_tracker_selector",
+                        }
+                    }
+                ),
+                vol.Required(
+                    CONF_ORIGIN_DEVICE_TRACKER,
+                    default=stored_trackers.get(
+                        CONF_ORIGIN_DEVICE_TRACKER, DEFAULT_ORIGIN_DEVICE_TRACKER
+                    ),
+                ): selector(
+                    {
+                        "select": {
+                            "options": [
+                                "never",
+                                "if_device_tracker_journey",
+                                "always",
+                            ],
+                            "mode": "dropdown",
+                            "translation_key": "stops_device_tracker_selector",
+                        }
+                    }
+                ),
+                vol.Required(
+                    CONF_DESTINATION_DEVICE_TRACKER,
+                    default=stored_trackers.get(
+                        CONF_DESTINATION_DEVICE_TRACKER,
+                        DEFAULT_DESTINATION_DEVICE_TRACKER,
+                    ),
+                ): selector(
+                    {
+                        "select": {
+                            "options": [
+                                "never",
+                                "if_device_tracker_journey",
+                                "always",
+                            ],
+                            "mode": "dropdown",
+                            "translation_key": "stops_device_tracker_selector",
+                        }
+                    }
+                ),
+            }
+        )
+
+        return self.async_show_form(
+            step_id="device_trackers",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("device_trackers"): section(
+                        tracker_schema, {"collapsed": True}
+                    )
+                }
+            ),
+            errors={},
+            last_step=True,
+            description_placeholders={
+                "journey_name": (
+                    f"{self._input_data[CONF_ORIGIN_NAME]} to "
+                    f"{self._input_data[CONF_DESTINATION_NAME]}"
+                )
+            },
+        )
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
