@@ -1,0 +1,13 @@
+{
+  "domain": "transportnsw_departures",
+  "name": "Transport NSW Departures",
+  "categories": ["vehicles_transport"],
+  "codeowners": ["@christophersjchow"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "lovelace"],
+  "documentation": "https://github.com/christophersjchow/ha-transportnsw-departures",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/christophersjchow/ha-transportnsw-departures/issues",
+  "requirements": ["pytransportnswv2==3.3.3"],
+  "version": "4.0.0"
+}
