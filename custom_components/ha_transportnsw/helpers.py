@@ -5,7 +5,6 @@ import logging
 
 # from pathlib import Path
 import os
-from datetime import datetime, time
 
 from TransportNSWv2 import (
     APIRateLimitExceeded,
@@ -21,44 +20,16 @@ from homeassistant.helpers import entity_registry as er, selector
 from homeassistant.util import dt as dt_util
 
 from .data_utils import extract_from_hierarchy, get_journey_data  # noqa: F401
+from .polling_utils import calculate_auto_poll_interval, evaluate_poll_window
+from .sensor_options import (
+    get_optional_sensors as get_optional_sensors,
+    set_optional_sensors as set_optional_sensors,
+)
 from .const import (
     API_DAILY_LIMIT,
-    CONF_CHANGES_SENSOR,
-    CONF_DELAY_SENSOR,
-    CONF_DESTINATION_DETAIL_SENSOR,
-    CONF_DESTINATION_DEVICE_TRACKER,
-    CONF_DESTINATION_NAME_SENSOR,
-    CONF_DURATION_SENSOR,
     CONF_END_TIME,
-    CONF_FIRST_LEG_DEPARTURE_TIME_SENSOR,
-    CONF_FIRST_LEG_DEVICE_TRACKER,
-    CONF_FIRST_LEG_LINE_NAME_SENSOR,
-    CONF_FIRST_LEG_LINE_NAME_SHORT_SENSOR,
-    CONF_FIRST_LEG_OCCUPANCY_DETAIL_SENSOR,
-    CONF_FIRST_LEG_OCCUPANCY_SENSOR,
-    CONF_FIRST_LEG_RUN_NAME_SENSOR,
-    CONF_FIRST_LEG_TRAIN_SET_SENSOR,
-    CONF_FIRST_LEG_TRANSPORT_NAME_SENSOR,
-    CONF_FIRST_LEG_TRANSPORT_TYPE_SENSOR,
-    CONF_LAST_LEG_ARRIVAL_TIME_SENSOR,
-    CONF_LAST_LEG_DEVICE_TRACKER,
-    CONF_LAST_LEG_LINE_NAME_SENSOR,
-    CONF_LAST_LEG_LINE_NAME_SHORT_SENSOR,
-    CONF_LAST_LEG_OCCUPANCY_DETAIL_SENSOR,
-    CONF_LAST_LEG_OCCUPANCY_SENSOR,
-    CONF_LAST_LEG_RUN_NAME_SENSOR,
-    CONF_LAST_LEG_TRAIN_SET_SENSOR,
-    CONF_LAST_LEG_TRANSPORT_NAME_SENSOR,
-    CONF_LAST_LEG_TRANSPORT_TYPE_SENSOR,
-    CONF_ORIGIN_DETAIL_SENSOR,
-    CONF_ORIGIN_DEVICE_TRACKER,
-    CONF_ORIGIN_NAME_SENSOR,
     CONF_START_TIME,
-    DEFAULT_DESTINATION_DEVICE_TRACKER,
     DEFAULT_END_TIME,
-    DEFAULT_FIRST_LEG_DEVICE_TRACKER,
-    DEFAULT_LAST_LEG_DEVICE_TRACKER,
-    DEFAULT_ORIGIN_DEVICE_TRACKER,
     DEFAULT_START_TIME,
     DOMAIN,
     MIN_AUTO_SCAN_INTERVAL,
@@ -69,58 +40,26 @@ _LOGGER = logging.getLogger(__name__)
 
 def within_poll_time(subentry):
     """Are we within the start/stop times for this subentry?"""
-    now = dt_util.now().time()
-
-    start_time = time.fromisoformat(
-        subentry.data.get(CONF_START_TIME, DEFAULT_START_TIME)
+    return evaluate_poll_window(
+        subentry.data.get(CONF_START_TIME, DEFAULT_START_TIME),
+        subentry.data.get(CONF_END_TIME, DEFAULT_END_TIME),
+        dt_util.now().time(),
+        DEFAULT_END_TIME,
     )
-
-    end_time = time.fromisoformat(subentry.data.get(CONF_END_TIME, DEFAULT_END_TIME))
-
-    if not start_time <= now <= end_time:
-        # We are outside of the poll time - return False, plus when the polling will start
-        return False, start_time
-    else:
-        # We are inside the poll time - return True, plus when the polling will stop unless it's the default
-        if end_time == time.fromisoformat(DEFAULT_END_TIME):
-            return True, None
-        else:
-            return True, end_time
 
 
 def get_auto_poll_interval(
     coordinator, percent_available: int, end_time: str = DEFAULT_END_TIME
 ) -> int:
-    """Return how often we can poll based on the current average API calls
-    per poll and how far through the day we are - with 5% headroom."""
-
-    # How many API calls do we have left for the day?
-    remaining_api_calls = API_DAILY_LIMIT - coordinator.daily_api_calls
-
-    # How long do we have until midnight, or we stop polling for the day (whichever happens first?
-    now = dt_util.now()
-    target_time = datetime.strptime(end_time, "%H:%M:%S").time()
-    end_time_tz = datetime.combine(
-        now.date(),
-        target_time,
-        tzinfo=now.tzinfo,
-    )
-    minutes_until_last_window = (end_time_tz - now).total_seconds() / 60
-
-    # How many polls can we do based on the current per-poll API call average?  Factor in the percent of the daily allocation that's available to this Integration
-    if coordinator.rolling_average_api_calls > 0:
-        max_polls = int(
-            (remaining_api_calls / coordinator.rolling_average_api_calls)
-            * percent_available
-        )
-        min_refresh_rate_secs = int((minutes_until_last_window / max_polls) * 60) + 1
-    else:
-        min_refresh_rate_secs = MIN_AUTO_SCAN_INTERVAL
-
-    return (
-        min_refresh_rate_secs
-        if min_refresh_rate_secs > MIN_AUTO_SCAN_INTERVAL
-        else MIN_AUTO_SCAN_INTERVAL
+    """Return a quota-aware interval using the current coordinator data."""
+    return calculate_auto_poll_interval(
+        daily_api_calls=coordinator.daily_api_calls,
+        rolling_average_api_calls=coordinator.rolling_average_api_calls,
+        percent_available=percent_available,
+        end_time=end_time,
+        now=dt_util.now(),
+        api_daily_limit=API_DAILY_LIMIT,
+        min_auto_scan_interval=MIN_AUTO_SCAN_INTERVAL,
     )
 
 
@@ -238,235 +177,6 @@ def get_stop_detail(stop_data, stop_id: str, property: str):
             break
 
     return stop_detail
-
-
-def get_optional_sensors(subentry_data: str):
-    # Return the current subentry options in the same format as 'set_optional_sensors' for comparison
-    optional_sensors = {}
-
-    for option_group in [
-        "time_and_change_sensors",
-        "origin_sensors",
-        "destination_sensors",
-        "device_trackers",
-    ]:
-        if option_group in subentry_data:
-            optional_sensors[option_group] = subentry_data[option_group]
-
-    return optional_sensors
-
-
-def set_optional_sensors(sensor_creation: str):
-    # Determine which optional sensors to create
-
-    # These are for the new integration
-    if sensor_creation == "changes_and_times":
-        sensor_options = {
-            "time_and_change_sensors": {
-                CONF_CHANGES_SENSOR: True,
-                CONF_DELAY_SENSOR: True,
-                CONF_FIRST_LEG_DEPARTURE_TIME_SENSOR: True,
-                CONF_LAST_LEG_ARRIVAL_TIME_SENSOR: True,
-                CONF_DURATION_SENSOR: True,
-            },
-            "origin_sensors": {
-                CONF_ORIGIN_NAME_SENSOR: False,
-                CONF_ORIGIN_DETAIL_SENSOR: False,
-                CONF_FIRST_LEG_RUN_NAME_SENSOR: False,
-                CONF_FIRST_LEG_LINE_NAME_SENSOR: False,
-                CONF_FIRST_LEG_LINE_NAME_SHORT_SENSOR: False,
-                CONF_FIRST_LEG_TRANSPORT_TYPE_SENSOR: False,
-                CONF_FIRST_LEG_TRANSPORT_NAME_SENSOR: False,
-                CONF_FIRST_LEG_OCCUPANCY_SENSOR: False,
-                CONF_FIRST_LEG_OCCUPANCY_DETAIL_SENSOR: False,
-                CONF_FIRST_LEG_TRAIN_SET_SENSOR: False,
-            },
-            "destination_sensors": {
-                CONF_DESTINATION_NAME_SENSOR: False,
-                CONF_DESTINATION_DETAIL_SENSOR: False,
-                CONF_LAST_LEG_RUN_NAME_SENSOR: False,
-                CONF_LAST_LEG_LINE_NAME_SENSOR: False,
-                CONF_LAST_LEG_LINE_NAME_SHORT_SENSOR: False,
-                CONF_LAST_LEG_TRANSPORT_TYPE_SENSOR: False,
-                CONF_LAST_LEG_TRANSPORT_NAME_SENSOR: False,
-                CONF_LAST_LEG_OCCUPANCY_SENSOR: False,
-                CONF_LAST_LEG_OCCUPANCY_DETAIL_SENSOR: False,
-                CONF_LAST_LEG_TRAIN_SET_SENSOR: False,
-            },
-            "device_trackers": {
-                CONF_FIRST_LEG_DEVICE_TRACKER: DEFAULT_FIRST_LEG_DEVICE_TRACKER,
-                CONF_LAST_LEG_DEVICE_TRACKER: DEFAULT_FIRST_LEG_DEVICE_TRACKER,
-                CONF_ORIGIN_DEVICE_TRACKER: DEFAULT_ORIGIN_DEVICE_TRACKER,
-                CONF_DESTINATION_DEVICE_TRACKER: DEFAULT_DESTINATION_DEVICE_TRACKER,
-            },
-        }
-
-    elif sensor_creation == "verbose":
-        sensor_options = {
-            "time_and_change_sensors": {
-                CONF_CHANGES_SENSOR: True,
-                CONF_DELAY_SENSOR: True,
-                CONF_FIRST_LEG_DEPARTURE_TIME_SENSOR: True,
-                CONF_LAST_LEG_ARRIVAL_TIME_SENSOR: True,
-                CONF_DURATION_SENSOR: True,
-            },
-            "origin_sensors": {
-                CONF_ORIGIN_NAME_SENSOR: True,
-                CONF_ORIGIN_DETAIL_SENSOR: True,
-                CONF_FIRST_LEG_RUN_NAME_SENSOR: True,
-                CONF_FIRST_LEG_LINE_NAME_SENSOR: True,
-                CONF_FIRST_LEG_LINE_NAME_SHORT_SENSOR: True,
-                CONF_FIRST_LEG_TRANSPORT_TYPE_SENSOR: True,
-                CONF_FIRST_LEG_TRANSPORT_NAME_SENSOR: True,
-                CONF_FIRST_LEG_OCCUPANCY_SENSOR: True,
-                CONF_FIRST_LEG_OCCUPANCY_DETAIL_SENSOR: True,
-                CONF_FIRST_LEG_TRAIN_SET_SENSOR: True,
-            },
-            "destination_sensors": {
-                CONF_DESTINATION_NAME_SENSOR: True,
-                CONF_DESTINATION_DETAIL_SENSOR: True,
-                CONF_LAST_LEG_RUN_NAME_SENSOR: True,
-                CONF_LAST_LEG_LINE_NAME_SENSOR: True,
-                CONF_LAST_LEG_LINE_NAME_SHORT_SENSOR: True,
-                CONF_LAST_LEG_TRANSPORT_TYPE_SENSOR: True,
-                CONF_LAST_LEG_TRANSPORT_NAME_SENSOR: True,
-                CONF_LAST_LEG_OCCUPANCY_SENSOR: True,
-                CONF_LAST_LEG_OCCUPANCY_DETAIL_SENSOR: True,
-                CONF_LAST_LEG_TRAIN_SET_SENSOR: True,
-            },
-            "device_trackers": {
-                CONF_FIRST_LEG_DEVICE_TRACKER: "always",
-                CONF_LAST_LEG_DEVICE_TRACKER: "if_not_duplicated",
-                CONF_ORIGIN_DEVICE_TRACKER: "always",
-                CONF_DESTINATION_DEVICE_TRACKER: "always",
-            },
-        }
-
-    # These are for migration entries
-    elif sensor_creation == "basic":
-        sensor_options = {
-            "time_and_change_sensors": {
-                CONF_CHANGES_SENSOR: True,
-                CONF_DELAY_SENSOR: False,
-                CONF_FIRST_LEG_DEPARTURE_TIME_SENSOR: False,
-                CONF_LAST_LEG_ARRIVAL_TIME_SENSOR: True,
-                CONF_DURATION_SENSOR: False,
-            },
-            "origin_sensors": {
-                CONF_ORIGIN_NAME_SENSOR: False,
-                CONF_ORIGIN_DETAIL_SENSOR: False,
-                CONF_FIRST_LEG_RUN_NAME_SENSOR: False,
-                CONF_FIRST_LEG_LINE_NAME_SENSOR: False,
-                CONF_FIRST_LEG_LINE_NAME_SHORT_SENSOR: False,
-                CONF_FIRST_LEG_TRANSPORT_TYPE_SENSOR: False,
-                CONF_FIRST_LEG_TRANSPORT_NAME_SENSOR: False,
-                CONF_FIRST_LEG_OCCUPANCY_SENSOR: False,
-                CONF_FIRST_LEG_OCCUPANCY_DETAIL_SENSOR: False,
-                CONF_FIRST_LEG_TRAIN_SET_SENSOR: False,
-            },
-            "destination_sensors": {
-                CONF_DESTINATION_NAME_SENSOR: False,
-                CONF_DESTINATION_DETAIL_SENSOR: False,
-                CONF_LAST_LEG_RUN_NAME_SENSOR: False,
-                CONF_LAST_LEG_LINE_NAME_SENSOR: False,
-                CONF_LAST_LEG_LINE_NAME_SHORT_SENSOR: False,
-                CONF_LAST_LEG_TRANSPORT_TYPE_SENSOR: False,
-                CONF_LAST_LEG_TRANSPORT_NAME_SENSOR: False,
-                CONF_LAST_LEG_OCCUPANCY_SENSOR: False,
-                CONF_LAST_LEG_OCCUPANCY_DETAIL_SENSOR: False,
-                CONF_LAST_LEG_TRAIN_SET_SENSOR: False,
-            },
-            "device_trackers": {
-                CONF_FIRST_LEG_DEVICE_TRACKER: DEFAULT_FIRST_LEG_DEVICE_TRACKER,
-                CONF_LAST_LEG_DEVICE_TRACKER: DEFAULT_LAST_LEG_DEVICE_TRACKER,
-                CONF_ORIGIN_DEVICE_TRACKER: DEFAULT_ORIGIN_DEVICE_TRACKER,
-                CONF_DESTINATION_DEVICE_TRACKER: DEFAULT_DESTINATION_DEVICE_TRACKER,
-            },
-        }
-
-    elif sensor_creation == "medium":
-        sensor_options = {
-            "time_and_change_sensors": {
-                CONF_CHANGES_SENSOR: True,
-                CONF_DELAY_SENSOR: False,
-                CONF_FIRST_LEG_DEPARTURE_TIME_SENSOR: False,
-                CONF_LAST_LEG_ARRIVAL_TIME_SENSOR: True,
-                CONF_DURATION_SENSOR: True,
-            },
-            "origin_sensors": {
-                CONF_ORIGIN_NAME_SENSOR: True,
-                CONF_ORIGIN_DETAIL_SENSOR: True,
-                CONF_FIRST_LEG_RUN_NAME_SENSOR: False,
-                CONF_FIRST_LEG_LINE_NAME_SENSOR: False,
-                CONF_FIRST_LEG_LINE_NAME_SHORT_SENSOR: False,
-                CONF_FIRST_LEG_TRANSPORT_TYPE_SENSOR: False,
-                CONF_FIRST_LEG_TRANSPORT_NAME_SENSOR: False,
-                CONF_FIRST_LEG_OCCUPANCY_SENSOR: False,
-                CONF_FIRST_LEG_OCCUPANCY_DETAIL_SENSOR: False,
-                CONF_FIRST_LEG_TRAIN_SET_SENSOR: False,
-            },
-            "destination_sensors": {
-                CONF_DESTINATION_NAME_SENSOR: False,
-                CONF_DESTINATION_DETAIL_SENSOR: True,
-                CONF_LAST_LEG_RUN_NAME_SENSOR: False,
-                CONF_LAST_LEG_LINE_NAME_SENSOR: False,
-                CONF_LAST_LEG_LINE_NAME_SHORT_SENSOR: False,
-                CONF_LAST_LEG_TRANSPORT_TYPE_SENSOR: False,
-                CONF_LAST_LEG_TRANSPORT_NAME_SENSOR: False,
-                CONF_LAST_LEG_OCCUPANCY_SENSOR: False,
-                CONF_LAST_LEG_OCCUPANCY_DETAIL_SENSOR: False,
-                CONF_LAST_LEG_TRAIN_SET_SENSOR: False,
-            },
-            "device_trackers": {
-                CONF_FIRST_LEG_DEVICE_TRACKER: DEFAULT_FIRST_LEG_DEVICE_TRACKER,
-                CONF_LAST_LEG_DEVICE_TRACKER: DEFAULT_LAST_LEG_DEVICE_TRACKER,
-                CONF_ORIGIN_DEVICE_TRACKER: DEFAULT_ORIGIN_DEVICE_TRACKER,
-                CONF_DESTINATION_DEVICE_TRACKER: DEFAULT_DESTINATION_DEVICE_TRACKER,
-            },
-        }
-
-    else:
-        sensor_options = {
-            "time_and_change_sensors": {
-                CONF_CHANGES_SENSOR: False,
-                CONF_DELAY_SENSOR: False,
-                CONF_FIRST_LEG_DEPARTURE_TIME_SENSOR: False,
-                CONF_LAST_LEG_ARRIVAL_TIME_SENSOR: False,
-                CONF_DURATION_SENSOR: False,
-            },
-            "origin_sensors": {
-                CONF_ORIGIN_NAME_SENSOR: False,
-                CONF_ORIGIN_DETAIL_SENSOR: False,
-                CONF_FIRST_LEG_RUN_NAME_SENSOR: False,
-                CONF_FIRST_LEG_LINE_NAME_SENSOR: False,
-                CONF_FIRST_LEG_LINE_NAME_SHORT_SENSOR: False,
-                CONF_FIRST_LEG_TRANSPORT_TYPE_SENSOR: False,
-                CONF_FIRST_LEG_TRANSPORT_NAME_SENSOR: False,
-                CONF_FIRST_LEG_OCCUPANCY_SENSOR: False,
-                CONF_FIRST_LEG_OCCUPANCY_DETAIL_SENSOR: False,
-                CONF_FIRST_LEG_TRAIN_SET_SENSOR: False,
-            },
-            "destination_sensors": {
-                CONF_DESTINATION_NAME_SENSOR: False,
-                CONF_DESTINATION_DETAIL_SENSOR: False,
-                CONF_LAST_LEG_RUN_NAME_SENSOR: False,
-                CONF_LAST_LEG_LINE_NAME_SENSOR: False,
-                CONF_LAST_LEG_LINE_NAME_SHORT_SENSOR: False,
-                CONF_LAST_LEG_TRANSPORT_TYPE_SENSOR: False,
-                CONF_LAST_LEG_TRANSPORT_NAME_SENSOR: False,
-                CONF_LAST_LEG_OCCUPANCY_SENSOR: False,
-                CONF_LAST_LEG_OCCUPANCY_DETAIL_SENSOR: False,
-                CONF_LAST_LEG_TRAIN_SET_SENSOR: False,
-            },
-            "device_trackers": {
-                CONF_FIRST_LEG_DEVICE_TRACKER: DEFAULT_FIRST_LEG_DEVICE_TRACKER,
-                CONF_LAST_LEG_DEVICE_TRACKER: DEFAULT_LAST_LEG_DEVICE_TRACKER,
-                CONF_ORIGIN_DEVICE_TRACKER: DEFAULT_ORIGIN_DEVICE_TRACKER,
-                CONF_DESTINATION_DEVICE_TRACKER: DEFAULT_DESTINATION_DEVICE_TRACKER,
-            },
-        }
-
-    return sensor_options
 
 
 def delete_legacy_storage(base_path: str, config_entry):
