@@ -44,7 +44,7 @@ Route-ahead geometry should follow the route's shape from the live vehicle to it
 
 ## Transport NSW handling
 
-The Trip Planner API returns route geometry and stop details for journey legs. The current request already uses its normalized result for departure data. On-Demand bus legs are a special case: Transport NSW says to show the service coverage zone instead of the returned route line. The first version should omit that leg's line unless the zone polygon is available.
+The Trip Planner API returns path coordinates in each leg's `coords` field and ordered vehicle stops in `stopSequence`. The current request already uses its normalized result for departure data, but the dependency drops those fields. Its `coords` are latitude/longitude pairs and must be converted to GeoJSON longitude/latitude order. On-Demand bus legs are a special case: Transport NSW says to show the service coverage zone instead of the returned route line. The first version should omit that leg's line unless the zone polygon is available.
 
 Use Transport NSW's published attribution and GeoJSON coordinate order `[longitude, latitude]`. Avoid rendering a point when no real-time coordinate is supplied.
 
