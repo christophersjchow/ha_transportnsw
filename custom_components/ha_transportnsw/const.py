@@ -180,6 +180,8 @@ DEFAULT_ALERT_TYPES = [
 ]
 DEFAULT_ALERT_SEVERITY = "high"
 DEFAULT_TRIPS_TO_CREATE = 1
+# The trip planner returns at most five or six options, even when more are requested.
+MAX_TRIPS_TO_CREATE = 6
 DEFAULT_SENSOR_CREATION = "none"
 DEFAULT_CHANGES_SENSOR = False
 DEFAULT_DELAY_SENSOR = False

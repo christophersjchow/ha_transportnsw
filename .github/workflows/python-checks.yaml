@@ -32,4 +32,4 @@ jobs:
         run: ruff check custom_components/ha_transportnsw tests
 
       - name: Check Python formatting
-        run: ruff format --check custom_components/ha_transportnsw/departures.py custom_components/ha_transportnsw/sensor.py tests
+        run: ruff format --check custom_components/ha_transportnsw tests

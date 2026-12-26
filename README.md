@@ -9,7 +9,7 @@
 
 A Home Assistant custom component to provide real-time Transport NSW journey information
 
-This personal fork is based on [andystewart999/ha_transportnsw](https://github.com/andystewart999/ha_transportnsw). It retains the `ha_transportnsw` integration domain and adds a departures-card compatible sensor for each configured journey.
+This fork maintains [andystewart999/ha_transportnsw](https://github.com/andystewart999/ha_transportnsw), retains the `ha_transportnsw` integration domain, and exposes each configured journey as a [departures-card](https://github.com/jesmak/departures-card) compatible sensor.
 
 ## Upstream history
 The upstream integration was initially inspired by Home Assistant's built-in [Transport NSW](https://www.home-assistant.io/integrations/transport_nsw/) integration and was later rewritten with a GUI setup and Home Assistant [Config Subentries](https://developers.home-assistant.io/blog/2025/02/16/config-subentries/).  It uses the upstream author's modified [PyTransportNSWv2 library](https://pypi.org/project/PyTransportNSWv2/) and is distributed through [HACS](https://github.com/hacs/integration). This fork preserves that integration and adds the departures-card sensor format.
@@ -51,7 +51,7 @@ To give you time to get to the origin you can specify how far in the future a jo
 ![Alt text of the image](https://github.com/andystewart999/ha_integration_resources/blob/main/documentation/ha_transportnsw/3b_subentryfilters.png)
 
 ### Multiple trips
-Up to 3 trips per journey can be created, which are basically the next 3 departures from the origin sorted by the arrival time at the destination.  Note that depending on your 'transport type' choices the trips may be quite different, and may also have some duplicated legs - it's entirely up to the Transport NSW API what to return.
+Up to 6 journey options can be requested. Transport NSW usually returns at most five or six options, and filters can reduce that number. Options are ordered by arrival time at the destination; their first departures can share the same vehicle, so the departure board removes duplicates and orders the remaining services by estimated departure time.
 
 The departure board sensor presents these route-filtered trips in estimated departure-time order. If route alternatives share the same first vehicle, that service appears once. It is not a list of every service leaving the origin.
 
@@ -60,7 +60,7 @@ The departure board sensor presents these route-filtered trips in estimated depa
 This is where you can also specify if the journey should only be updated between two periods.  This allows you to potentially reduce your daily API usage quite significantly, with the knock-on benefit that the integration can update more regularly.
 
 ### Default sensors
-Each journey creates a 'due' sensor, showing minutes until departure, and a 'departure board' sensor in the departures source format.  The board includes up to the configured number (maximum three) of unique first-vehicle departures, sorted by estimated departure time.  If the origin is itself a device tracker, a device tracker sensor showing the location of the first leg is also shown by default.  Other sensors remain optional; the vehicle occupancy card needs at least ```first/last leg occupancy detail```.
+Each configured journey creates one 'due' sensor per requested option, showing minutes until departure, and one 'departure board' sensor in the departures source format. The board includes up to the configured number (maximum six) of unique first-vehicle departures, sorted by estimated departure time. If the origin is itself a device tracker, a device tracker sensor showing the location of the first leg is also shown by default. Other sensors remain optional; the vehicle occupancy card needs at least ```first/last leg occupancy detail```.
 
 ### Alerts
 You can choose to include an alerts sensor based on various filters.  If the journey has any alerts that meet your filter, the highest alert is shown.
@@ -103,9 +103,39 @@ The integration exposes each configured journey through the [departures-card](ht
 ```yaml
 type: custom:departures-card
 entities:
-  - entity: sensor.origin_to_destination_departure_board
+  - entity: sensor.home_to_epping_station_departure_board
+    name: To Epping Station
+  - entity: sensor.home_to_parramatta_station_departure_board
+    name: To Parramatta Station
+departures: 6
 ```
 
-Replace the example entity ID with the one Home Assistant creates for your journey. This board contains only the configured destination-filtered journey options, not every service departing from the origin. When a journey has transfers, the card's headsign is the configured destination because the Transport NSW trip response does not provide the first leg's headsign separately.
+Replace the example entity IDs with the ones Home Assistant creates for your journeys. `name` gives each stop a clear heading in the card; `departures` controls how many services the card shows. Each board contains only the configured destination-filtered journey options, not every service departing from the origin. When a journey has transfers, the card's headsign is the configured destination because the Transport NSW trip response does not provide the first leg's headsign separately.
+
+The integration can filter journeys by each Transport NSW type below. The source uses the first leg's mode in the departures card:
+
+| Transport NSW type | Departures-card mode |
+| --- | --- |
+| Train | `train` |
+| Metro | `metro` |
+| Light rail | `tram` |
+| Bus, Coach, School bus | `bus` |
+| Ferry | `ferry` |
+| Walk or an unrecognized type | `other` |
+
+When a walking leg has no line name, the card can show its mode icon in place of a line badge.
+
+## Development
+
+The departures adapter has isolated unit tests and does not need a Home Assistant runtime:
+
+```sh
+python -m pip install -r requirements_test.txt
+python -m unittest discover -s tests -v
+ruff check custom_components/ha_transportnsw tests
+ruff format --check custom_components/ha_transportnsw tests
+```
+
+The tests cover every journey transport type configured by this integration, the departures-card format, ordering, duplicate first vehicles, missing data, and boards with six services.
 
 
