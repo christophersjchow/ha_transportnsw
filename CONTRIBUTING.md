@@ -25,9 +25,9 @@ Before opening a pull request, check JSON/YAML syntax, keep GitHub Actions pinne
 
 ## Release process
 
-1. Bump the `version` in `custom_components/transportnsw_departures/manifest.json`.
-2. Add release notes under the matching `## X.Y.Z` heading in `CHANGELOG.md`.
-3. Merge the version change to the default branch and push a `vX.Y.Z` tag.
+1. Use a Conventional Commit pull request title, such as `feat: add an option`, `fix: handle missing trips`, or `feat!: rename an entity`. CI checks the title; squash merges preserve it as the commit subject.
+2. Bump the `version` in `custom_components/transportnsw_departures/manifest.json`.
+3. Merge the version change and push its matching `vX.Y.Z` tag.
 4. In GitHub Actions, run **Release** and provide that existing tag.
 
-The release workflow verifies the tag, manifest version, and changelog entry; runs the Python checks, HACS validation, and hassfest; then publishes a GitHub release with the changelog notes. HACS can offer tagged releases alongside the default branch.
+The release workflow checks the tag against the manifest, uses all history and tags to find the commits since the previous version, generates categorized release notes from Conventional Commits, runs the Python checks, HACS validation, and hassfest, then publishes the GitHub release. The first release uses `scripts/release-baseline.txt`; later releases use the preceding version tag. New release notes are published with each GitHub release. The hand-maintained history is archived in `CHANGELOG-legacy.md`.

@@ -19,6 +19,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag }}
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Python
@@ -49,7 +50,7 @@ jobs:
       - name: Validate with hassfest
         uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
 
-      - name: Check tag and prepare release notes
+      - name: Generate release notes from Conventional Commits
         env:
           RELEASE_TAG: ${{ inputs.tag }}
         run: python scripts/prepare_release.py --tag "$RELEASE_TAG" --output release-notes.md
