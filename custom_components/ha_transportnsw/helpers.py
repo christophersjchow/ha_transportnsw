@@ -20,6 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, selector
 from homeassistant.util import dt as dt_util
 
+from .data_utils import extract_from_hierarchy, get_journey_data  # noqa: F401
 from .const import (
     API_DAILY_LIMIT,
     CONF_CHANGES_SENSOR,
@@ -121,40 +122,6 @@ def get_auto_poll_interval(
         if min_refresh_rate_secs > MIN_AUTO_SCAN_INTERVAL
         else MIN_AUTO_SCAN_INTERVAL
     )
-
-
-def get_journey_data(coordinator_data, subentry_id: str, journey_index: int):
-    """Check to make sure that there is in fact journey data for this specific journey, otherwise return None."""
-    if (
-        coordinator_data is not None
-        and subentry_id in coordinator_data
-        and len(coordinator_data[subentry_id]) >= (journey_index + 1)
-    ):
-        return coordinator_data[subentry_id][journey_index]
-
-    return None
-
-
-def extract_from_hierarchy(obj, path, separator=".", default=None) -> str | float:
-    """Traverses a nested dict/list hierarchy using a dot-separated path (e.g., 'users.0.name')."""
-    if obj is None or path is None:
-        return default
-    else:
-        keys = path.split(separator)
-        for key in keys:
-            if isinstance(obj, dict) and key in obj:
-                obj = obj[key]
-
-            elif isinstance(obj, list):
-                try:
-                    obj = obj[int(key)]
-
-                except (ValueError, IndexError):
-                    return default
-            else:
-                return default
-
-        return obj
 
 
 def get_device_trackers(hass: HomeAssistant, entity_filter: str):
