@@ -35,7 +35,7 @@ from .const import (
     DEVICE_TRACKER_LOOKUPS,
     DOMAIN,
     JOURNEY_ICONS,
-    MAX_TRIPS_TO_CREATE,
+    MAX_TRIPS_TO_RETRIEVE,
     SUBENTRY_TYPE_JOURNEY,
     TFNSW_ATTRIBUTION,
 )
@@ -153,7 +153,7 @@ async def async_setup_entry(
             device_trackers = []
 
             # Create/remove the device trackers
-            for trip_index in range(MAX_TRIPS_TO_CREATE):
+            for trip_index in range(MAX_TRIPS_TO_RETRIEVE):
                 if trips_to_create == 1:
                     sensor_suffix = ""
                     name_suffix = ""

@@ -93,7 +93,7 @@ from .const import (
     CONF_TRIPS_TO_CREATE,
     DOMAIN,
     JOURNEY_ICONS,
-    MAX_TRIPS_TO_CREATE,
+    MAX_TRIPS_TO_RETRIEVE,
     OCCUPANCY_DETAIL_GLYPHS,
     OCCUPANCY_ICONS,
     SUBENTRY_TYPE_JOURNEY,
@@ -411,7 +411,7 @@ async def async_setup_entry(
         if subentry.subentry_type == SUBENTRY_TYPE_JOURNEY:
             trips_to_create = subentry.data[CONF_TRIPS_TO_CREATE]
 
-            for trip_index in range(MAX_TRIPS_TO_CREATE):
+            for trip_index in range(MAX_TRIPS_TO_RETRIEVE):
                 if trips_to_create == 1:
                     sensor_suffix = ""
                     name_suffix = ""
