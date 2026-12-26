@@ -86,6 +86,7 @@ from .const import (
     CONF_ORIGIN_DETAIL_SENSOR,
     CONF_ORIGIN_ID,
     CONF_ORIGIN_NAME,
+    CONF_JOURNEY_DISPLAY_NAME,
     CONF_ORIGIN_NAME_FRIENDLY,
     CONF_ORIGIN_NAME_SENSOR,
     CONF_POLLING_FRIENDLY,
@@ -698,6 +699,7 @@ class TransportNSWDeparturesSensor(CoordinatorEntity, SensorEntity):
             origin_name=self.subentry.data[CONF_ORIGIN_NAME],
             destination_name=self.subentry.data[CONF_DESTINATION_NAME],
             attribution=TFNSW_ATTRIBUTION,
+            journey_display_name=self.subentry.data.get(CONF_JOURNEY_DISPLAY_NAME, ""),
         )
 
     @property
