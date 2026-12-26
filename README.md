@@ -51,7 +51,7 @@ To give you time to get to the origin you can specify how far in the future a jo
 ![Alt text of the image](https://github.com/andystewart999/ha_integration_resources/blob/main/documentation/ha_transportnsw/3b_subentryfilters.png)
 
 ### Multiple trips
-Up to 6 journey options can be requested. Transport NSW usually returns at most five or six options, and filters can reduce that number. Options are ordered by arrival time at the destination; their first departures can share the same vehicle, so the departure board removes duplicates and orders the remaining services by estimated departure time.
+For each configured journey, request 1-6 trips from Transport NSW. The API usually returns at most five or six trips, and filters can reduce that number. Trips are ordered by arrival time at the destination; their first departures can share the same vehicle, so the departure board removes duplicates and orders the remaining services by estimated departure time.
 
 The departure board sensor presents these route-filtered trips in estimated departure-time order. If route alternatives share the same first vehicle, that service appears once. It is not a list of every service leaving the origin.
 
@@ -60,7 +60,7 @@ The departure board sensor presents these route-filtered trips in estimated depa
 This is where you can also specify if the journey should only be updated between two periods.  This allows you to potentially reduce your daily API usage quite significantly, with the knock-on benefit that the integration can update more regularly.
 
 ### Default sensors
-Each configured journey creates one 'due' sensor per requested option, showing minutes until departure, and one 'departure board' sensor in the departures source format. The board includes up to the configured number (maximum six) of unique first-vehicle departures, sorted by estimated departure time. If the origin is itself a device tracker, a device tracker sensor showing the location of the first leg is also shown by default. Other sensors remain optional; the vehicle occupancy card needs at least ```first/last leg occupancy detail```.
+Each configured journey creates one 'due' sensor per retrieved trip, showing minutes until departure, and one 'departure board' sensor in the departures source format. The board includes up to the configured number (maximum six trips) of unique first-vehicle departures, sorted by estimated departure time. If the origin is itself a device tracker, a device tracker sensor showing the location of the first leg is also shown by default. Other sensors remain optional; the vehicle occupancy card needs at least ```first/last leg occupancy detail```.
 
 ### Alerts
 You can choose to include an alerts sensor based on various filters.  If the journey has any alerts that meet your filter, the highest alert is shown.
@@ -110,7 +110,7 @@ entities:
 departures: 6
 ```
 
-Replace the example entity IDs with the ones Home Assistant creates for your journeys. `name` gives each stop a clear heading in the card; `departures` controls how many services the card shows. Each board contains only the configured destination-filtered journey options, not every service departing from the origin. When a journey has transfers, the card's headsign is the configured destination because the Transport NSW trip response does not provide the first leg's headsign separately.
+Replace the example entity IDs with the ones Home Assistant creates for your journeys. `name` gives each stop a clear heading in the card; `departures` controls how many services the card shows. Each board contains only the configured destination-filtered trips, not every service departing from the origin. When a journey has transfers, the card's headsign is the configured destination because the Transport NSW trip response does not provide the first leg's headsign separately.
 
 The integration can filter journeys by each Transport NSW type below. The source uses the first leg's mode in the departures card:
 
