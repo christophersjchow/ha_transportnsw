@@ -143,12 +143,12 @@ When a walking leg has no line name, the card can show its mode icon in place of
 
 ## Development
 
-The departures payload adapter and journey-data helpers are pure Python, so their tests run without Home Assistant or a Transport NSW API key. CI enforces 100% statement coverage for those modules; the integration's Home Assistant runtime and network calls are not covered by this threshold.
+The departures adapter, journey-data helpers, polling calculations, and optional-sensor selection are pure Python, so their tests run without Home Assistant or a Transport NSW API key. CI enforces 100% statement coverage for those modules; Home Assistant runtime wrappers and network calls are outside this threshold.
 
 ```sh
 python -m pip install -r requirements_test.txt
-coverage run --include='*/custom_components/ha_transportnsw/departures.py,*/custom_components/ha_transportnsw/data_utils.py' -m unittest discover -s tests -v
-coverage report --include='*/custom_components/ha_transportnsw/departures.py,*/custom_components/ha_transportnsw/data_utils.py' --fail-under=100
+coverage run --include='*/custom_components/ha_transportnsw/departures.py,*/custom_components/ha_transportnsw/data_utils.py,*/custom_components/ha_transportnsw/polling_utils.py,*/custom_components/ha_transportnsw/sensor_options.py' -m unittest discover -s tests -v
+coverage report --include='*/custom_components/ha_transportnsw/departures.py,*/custom_components/ha_transportnsw/data_utils.py,*/custom_components/ha_transportnsw/polling_utils.py,*/custom_components/ha_transportnsw/sensor_options.py' --fail-under=100
 ruff check custom_components/ha_transportnsw tests scripts
 ruff format --check custom_components/ha_transportnsw tests scripts
 ```
