@@ -20,6 +20,17 @@ DEPARTURES_MODULE = module_from_spec(DEPARTURES_SPEC)
 DEPARTURES_SPEC.loader.exec_module(DEPARTURES_MODULE)
 build_departures_payload = DEPARTURES_MODULE.build_departures_payload
 
+CONST_MODULE_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "custom_components"
+    / "ha_transportnsw"
+    / "const.py"
+)
+CONST_SPEC = spec_from_file_location("transportnsw_const", CONST_MODULE_PATH)
+assert CONST_SPEC is not None and CONST_SPEC.loader is not None
+CONST_MODULE = module_from_spec(CONST_SPEC)
+CONST_SPEC.loader.exec_module(CONST_MODULE)
+
 
 def make_journey(
     *,
@@ -103,6 +114,121 @@ class BuildDeparturesPayloadTest(TestCase):
         self.assertEqual(departure["mode"], "tram")
         self.assertEqual(departure["delay"], 120)
         self.assertTrue(departure["realtime"])
+
+    def test_maps_every_configured_transport_mode_to_card_modes(self) -> None:
+        modes = {
+            "Train": "train",
+            "Metro": "metro",
+            "Light rail": "tram",
+            "Bus": "bus",
+            "Coach": "bus",
+            "Ferry": "ferry",
+            "School bus": "bus",
+            "Walk": "other",
+            "Unknown mode": "other",
+        }
+        supported_card_modes = {
+            "bus",
+            "tram",
+            "metro",
+            "train",
+            "ferry",
+            "ship",
+            "plane",
+            "other",
+        }
+        configured_modes = set(CONST_MODULE.ORIGIN_TRANSPORT_TYPE_LIST) | set(
+            CONST_MODULE.DESTINATION_TRANSPORT_TYPE_LIST
+        )
+        self.assertTrue(configured_modes.issubset(modes))
+
+        for index, (transport_type, expected_mode) in enumerate(modes.items()):
+            with self.subTest(transport_type=transport_type):
+                _, attributes = build_departures_payload(
+                    [
+                        make_journey(
+                            scheduled=f"2026-12-25T08:{index:02}:00Z",
+                            estimated=f"2026-12-25T08:{index:02}:00Z",
+                            transport_type=transport_type,
+                            trip_id=f"mode-{index}",
+                        )
+                    ],
+                    origin_name="Cumberland High School",
+                    destination_name="Gadigal Station",
+                    attribution="Data provided by Transport NSW",
+                )
+
+                departure = attributes["departures"][0]
+                self.assertEqual(departure["mode"], expected_mode)
+                self.assertIn(departure["mode"], supported_card_modes)
+
+        _, attributes = build_departures_payload(
+            [
+                make_journey(
+                    scheduled="2026-12-25T08:10:00Z",
+                    estimated="2026-12-25T08:10:00Z",
+                    transport_type="Unrecognized future mode",
+                    trip_id="future-mode",
+                )
+            ],
+            origin_name="Cumberland High School",
+            destination_name="Gadigal Station",
+            attribution="Data provided by Transport NSW",
+        )
+        self.assertEqual(attributes["departures"][0]["mode"], "other")
+
+    def test_keeps_six_unique_departures_for_the_card(self) -> None:
+        journeys = [
+            make_journey(
+                scheduled=f"2026-12-25T08:{minute:02}:00Z",
+                estimated=f"2026-12-25T08:{minute:02}:00Z",
+                trip_id=f"trip-{minute}",
+            )
+            for minute in range(6)
+        ]
+
+        _, attributes = build_departures_payload(
+            journeys,
+            origin_name="Cumberland High School",
+            destination_name="Gadigal Station",
+            attribution="Data provided by Transport NSW",
+        )
+
+        self.assertEqual(len(attributes["departures"]), 6)
+
+    def test_emits_card_ready_walk_departure_without_a_line(self) -> None:
+        journey = make_journey(
+            scheduled="2026-12-25T08:00:00Z",
+            estimated="2026-12-25T08:00:00Z",
+            line="",
+            transport_type="Walk",
+            destination="Gadigal Station",
+        )
+        journey["origin_transport_detail"].pop("line_name_short")
+        journey["origin_transport_detail"].pop("line_name")
+
+        state, attributes = build_departures_payload(
+            [journey],
+            origin_name="Cumberland High School",
+            destination_name="Gadigal Station",
+            attribution="Data provided by Transport NSW",
+        )
+
+        departure = attributes["departures"][0]
+        self.assertEqual(state, departure["estimated"])
+        self.assertEqual(departure["mode"], "other")
+        self.assertEqual(departure["line"], "")
+        self.assertEqual(departure["headsign"], "Gadigal Station")
+        self.assertTrue(
+            {
+                "id",
+                "line",
+                "mode",
+                "headsign",
+                "scheduled",
+                "estimated",
+            }.issubset(departure)
+        )
 
     def test_duplicate_itineraries_for_the_same_first_vehicle_show_once(self) -> None:
         first = make_journey(

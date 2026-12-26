@@ -35,6 +35,7 @@ from .const import (
     DEVICE_TRACKER_LOOKUPS,
     DOMAIN,
     JOURNEY_ICONS,
+    MAX_TRIPS_TO_CREATE,
     SUBENTRY_TYPE_JOURNEY,
     TFNSW_ATTRIBUTION,
 )
@@ -88,9 +89,7 @@ DEVICE_TRACKER_SENSORS: tuple[TransportNSWTrackerEntityDescription, ...] = (
 )
 
 
-def _is_tracker_enabled(
-    tracker: str, data: dict[str, str], origin_type: str
-) -> bool:
+def _is_tracker_enabled(tracker: str, data: dict[str, str], origin_type: str) -> bool:
     # Determine if the device tracker sensor has been enabled in the options
     # There are a few combinations so doing it here is neater for overall code flow
     if origin_type == "stop":
@@ -154,7 +153,7 @@ async def async_setup_entry(
             device_trackers = []
 
             # Create/remove the device trackers
-            for trip_index in range(0, 3, 1):
+            for trip_index in range(MAX_TRIPS_TO_CREATE):
                 if trips_to_create == 1:
                     sensor_suffix = ""
                     name_suffix = ""
